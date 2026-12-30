@@ -1,0 +1,5 @@
+#!/bin/sh
+# The pnpm in the app, on the app's own Node. See src/tools.mjs.
+app=$(cd "${0%/*}/.." && pwd -P) || exit 127
+# No hint to install another one.
+pnpm_config_script_shell="${pnpm_config_script_shell:-$app/bin/lib/sh}" pnpm_config_update_notifier="${pnpm_config_update_notifier:-false}" exec "$app/bin/node" "$app/lib/pnpm/bin/pnpm.mjs" "$@"

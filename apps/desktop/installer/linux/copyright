@@ -1,0 +1,5 @@
+Fishball Desktop
+Copyright 2026 Arrosin
+
+It includes software of others under their own licenses: Electron in /opt/fishball-desktop/LICENSE, Chromium in
+/opt/fishball-desktop/LICENSES.chromium.html, and the rest in the package folders under /opt/fishball-desktop/resources/app.

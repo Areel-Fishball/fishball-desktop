@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stands before macOS's placeholder of the same name, which only opens a window. See src/tools.mjs.
+name=${0##*/}
+echo "$name: not available. It comes with Apple's command line tools, which are not installed on this Mac (xcode-select --install)." >&2
+exit 127

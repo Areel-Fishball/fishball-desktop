@@ -1,0 +1,9 @@
+# What this app never runs, whatever the profile, its plugins or the user's own patch say. DSH applies this file last.
+
+# Computer use: reading and controlling other Mac apps. `cua-runtime` starts the helper process, `ui-cua` its settings.
+- { id: ui-cua, disabled: true }
+- { id: cua-runtime, disabled: true }
+- insert:
+    - { id: fishball-computer-use-off, name: ./computer-use-off.mjs }
+# Tells the app whether Fishball can be used.
+    - { id: fishball-works, name: ./works-probe.mjs }

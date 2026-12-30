@@ -1,0 +1,4 @@
+#!/bin/sh
+# The npm in the app, on the app's own Node. See src/tools.mjs.
+app=$(cd "${0%/*}/.." && pwd -P) || exit 127
+npm_config_script_shell="${npm_config_script_shell:-$app/bin/lib/sh}" exec "$app/bin/node" "$app/lib/npm/bin/npm-cli.js" "$@"

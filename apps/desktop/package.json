@@ -1,0 +1,16 @@
+{
+  "name": "@fishball-desktop/desktop",
+  "productName": "Fishball Desktop",
+  "desktopName": "fishball-desktop.desktop",
+  "version": "1.5.0",
+  "private": true,
+  "license": "MIT",
+  "author": "Arrosin",
+  "description": "Electron shell: starts the bundled DSH host and shows it in one window.",
+  "type": "module",
+  "main": "src/main.mjs",
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "44.11.5"
+  }
+}

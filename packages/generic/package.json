@@ -1,0 +1,28 @@
+{
+  "name": "fishball-generic",
+  "version": "1.5.0",
+  "private": true,
+  "license": "MIT",
+  "author": "Arrosin",
+  "description": "Fishball Desktop branding, and a setup for any model provider: DSH's DeepSeek account, default model and uploads are off.",
+  "type": "module",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["lib", "cordis.patch.yml"],
+  "engines": { "dsh": ">=0.4.0-rc.1 <0.4.1-0" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "scripts": { "test:browser": "node --test --test-timeout=120000 test/browser/generic.test.mjs" }
+}

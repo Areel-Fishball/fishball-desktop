@@ -1,0 +1,45 @@
+# Makes DSH provider-neutral. See README.md for the reason behind each row and what is out of reach.
+# A patch's `config` replaces the row's whole config, so every key to keep is restated here.
+# Removing this bundle from the profile brings every row back.
+
+# DeepSeek account and platform
+- { id: deepseek-account, disabled: true }
+- { id: deepseek-auth, disabled: true }
+- { id: ui-settings-account, disabled: true }
+- { id: ui-account-notifications, disabled: true }
+- { id: deepseek-chat-import, disabled: true }
+
+# DeepSeek models
+- { id: llm-deepseek, disabled: true }
+- { id: llm-deepseek-account, disabled: true }
+# Both keys are required strings. Blank means "nothing chosen": the user picks a model in Settings.
+- id: agent-default-model
+  config:
+    provider: ''
+    model: ''
+# Do not open the "enter a DeepSeek API key" step.
+- id: ui-settings-models
+  config:
+    credentialOnboarding: false
+
+# Uploads and telemetry
+- { id: session-log-deepseek, disabled: true }
+- { id: ui-settings-session-log, disabled: true }
+- { id: plugin-package-inventory-deepseek, disabled: true }
+- { id: deepseek-llm-api-extensions, disabled: true }
+- { id: session-telemetry-otel, disabled: true }
+- { id: desktop-product-telemetry, disabled: true }
+- { id: product-analytics, disabled: true }
+
+# DeepSeek-backed web search and fetch. The anonymous local fetcher (web-fetch-http) stays.
+- { id: web-search-deepseek, disabled: true }
+- { id: web-deepseek-api, disabled: true }
+# Its settings page offers only the two APIs above and DeepSeek sign-in for them.
+- { id: ui-settings-web-search, disabled: true }
+
+# DeepSeek's logo and the whale on the blank chat page
+- { id: ui-brand-official, disabled: true }
+
+- insert:
+    - id: fishball-generic
+      name: fishball-generic

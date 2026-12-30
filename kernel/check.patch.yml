@@ -1,0 +1,3 @@
+# Only for the check of a downloaded kernel, in a temporary home: lets the app ask the host what it runs.
+- insert:
+    - { id: fishball-check, name: ./check-probe.mjs }

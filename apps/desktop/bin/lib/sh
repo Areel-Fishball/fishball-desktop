@@ -1,0 +1,4 @@
+#!/bin/sh
+# The shell for scripts of npm and pnpm. They run as the app's Node, but an Electron program in a script must not.
+unset ELECTRON_RUN_AS_NODE
+exec /bin/sh "$@"

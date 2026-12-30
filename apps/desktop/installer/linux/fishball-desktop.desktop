@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Fishball Desktop
+Comment=Keep many agent sessions in order
+Comment[zh_CN]=把很多智能体会话管得井井有条
+Exec=/opt/fishball-desktop/fishball-desktop
+Icon=fishball-desktop
+Terminal=false
+Categories=Development;
+StartupWMClass=fishball-desktop

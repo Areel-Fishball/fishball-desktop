@@ -1,0 +1,221 @@
+# Builds the installers for Linux and Windows and tries them on real systems, or with `mac` the app for the Mac. Started by hand only, and never more than one at a time.
+# In a private repository it uses up free minutes, Windows most of all, so all is built on Linux and each job has a short limit.
+# GitHub starts by hand only a file that it knows, so this one keeps its first name. It publishes nothing. The installers stay in this repository's artifacts for a day.
+name: Installers
+run-name: Installers, ${{ inputs.mac && 'Mac' || format('Windows {0}', inputs.windows) }}
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: >-
+          What to try on Windows, each on a machine of its own, or [] for nothing. fresh: a first installation, the guide and a local DSH.
+          update: from the older kernel, with a DSH that was connected before. hand: the folder for a test by hand on a real PC
+        type: string
+        default: '["fresh"]'
+      packages:
+        description: A branch here with inputs/, which holds the packed fishball-core and connector while they are not on npm, and kernel/ with the package of an earlier kernel to update from
+        type: string
+        default: ''
+      linux:
+        description: Try the installer on Linux too. It takes about 5 minutes, and any Linux computer can do the same
+        type: boolean
+        default: true
+      mac:
+        description: Only the Mac, with everything built there. A minute costs ten times one on Linux, so this takes the place of the other two.
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: installers
+  cancel-in-progress: true
+jobs:
+  build:
+    if: ${{ !inputs.mac }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: inputs.packages
+        with:
+          ref: ${{ inputs.packages }}
+          path: dist/packages
+          persist-credentials: false
+      - if: inputs.packages
+        run: |
+          cd dist/packages/inputs && sha256sum -c SHA256SUMS
+          echo "WITH=node $GITHUB_WORKSPACE/scripts/with-packages.mjs $PWD" >> "$GITHUB_ENV"
+          echo "EARLIER=$(echo "$PWD"/kernel/*.tgz)" >> "$GITHUB_ENV"
+      - run: $WITH npm ci --no-audit --no-fund
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis xvfb imagemagick
+      - name: Build
+        run: |
+          export PATH="$PWD/node_modules/node/bin:$PATH"
+          npm run package:kernel
+          npm run package:linux
+          npm run package:windows
+          node scripts/bundle-installer-trial.mjs linux $EARLIER
+          node scripts/bundle-installer-trial.mjs windows $EARLIER
+          # Its installer is the same one, and the space for artifacts is limited.
+          node scripts/bundle-hand-test.mjs
+          mv dist/fishball-windows-test dist/trial-windows/hand && rm dist/trial-windows/hand/1-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial-windows
+          path: dist/trial-windows
+          retention-days: 1
+          compression-level: 0
+      - name: Trial on Linux
+        if: inputs.linux
+        # This Ubuntu refuses namespaces to ordinary programs, as a user's does, so the app needs its AppArmor profile.
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns
+          Xvfb :78 -screen 0 1400x940x24 -ac & sleep 1
+          sudo useradd -m tester
+          for update in 0 1; do
+            sudo rm -rf /home/tester/.local /home/tester/.config /home/tester/trial-project /home/tester/trial-dsh
+            sudo env DISPLAY=:78 TRIAL_USER=tester TRIAL_UPDATE=$update node_modules/node/bin/node dist/trial-linux/installer-trial.mjs "results-$update"
+          done
+  windows:
+    if: ${{ !inputs.mac && inputs.windows != '[]' }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: ${{ fromJSON(inputs.windows) }}
+    runs-on: windows-2025
+    # The slowest that passed took 19 minutes, and these machines differ by a factor of two. The trial stops itself before this, and says so.
+    timeout-minutes: 29
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: trial-windows
+          path: trial
+      - name: Try to turn on Defender as on a user's PC
+        # GitHub leaves whole drives out of its checks. In all runs until 2026-12-26 its real-time protection was still off right after this, on 2026-12-27 it was on.
+        run: |
+          $paths = (Get-MpPreference).ExclusionPath
+          if ($paths) { Remove-MpPreference -ExclusionPath $paths }
+          Set-MpPreference -DisableRealtimeMonitoring $false
+          for ($i = 0; $i -lt 30 -and -not (Get-MpComputerStatus).RealTimeProtectionEnabled; $i++) { Start-Sleep 1 }
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, RealTimeProtectionEnabled
+          node --version
+      - name: Put the app's data on the quicker disk
+        # The machine's C: is much slower than a PC's, and all of this would not fit into the time.
+        run: |
+          New-Item -ItemType Directory D:\data | Out-Null
+          New-Item -ItemType Junction -Path "$env:LOCALAPPDATA\fishball-desktop" -Target D:\data | Out-Null
+      - name: By hand
+        if: matrix.trial == 'hand'
+        timeout-minutes: 14
+        run: |
+          Move-Item trial/*-setup.exe trial/hand/1-setup.exe
+          Start-Process -Wait trial/hand/1-setup.exe /S
+          Start-Process cmd.exe '/c', "$pwd\trial\hand\2-start.cmd"
+          $result = 'trial/hand/result.txt'
+          for ($i = 0; $i -lt 700 -and -not ((Test-Path $result) -and (Get-Content -Encoding utf8 $result) -match '用了'); $i++) { Start-Sleep 1 }
+          # With Defender on, the check and the first start after it take over a minute here.
+          Start-Sleep 120
+          mkdir results | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $image = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($image).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $image.Save("$pwd\results\hand.png")
+          & "$env:LOCALAPPDATA\Programs\fishball-desktop\fishball-desktop.exe" --quit
+          for ($i = 0; $i -lt 60 -and -not ((Get-Content -Encoding utf8 $result) -match '关闭'); $i++) { Start-Sleep 1 }
+          "quit after $i s"
+          Get-Content -Encoding utf8 $result
+          Get-ChildItem trial/hand | Select-Object Name
+          if (-not ((Get-Content -Encoding utf8 $result) -match '关闭')) { exit 1 }
+      - name: Trial
+        id: trial
+        if: matrix.trial != 'hand'
+        env:
+          TRIAL_UPDATE: ${{ matrix.trial == 'update' && '1' || '0' }}
+          TRIAL_MINUTES: 26
+        run: |
+          node trial/installer-trial.mjs results
+          "code=$LASTEXITCODE" >> $env:GITHUB_OUTPUT
+          if ($LASTEXITCODE -eq 3) { exit 0 }
+          exit $LASTEXITCODE
+      - name: Time limit reached, not a failure of the app
+        if: always() && steps.trial.outputs.code == '3'
+        run: exit 1
+      - name: Pictures
+        # Small ones, in the log, where they can be read without the artifact.
+        if: always()
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($file in Get-ChildItem results/*.png) {
+            $image = [Drawing.Image]::FromFile($file.FullName); $small = New-Object Drawing.Bitmap $image, ([int]($image.Width * 0.7)), ([int]($image.Height * 0.7))
+            $stream = New-Object IO.MemoryStream; $small.Save($stream, [Drawing.Imaging.ImageFormat]::Jpeg)
+            "PICTURE $($file.BaseName) $([Convert]::ToBase64String($stream.ToArray()))"
+          }
+  mac:
+    if: ${{ inputs.mac }}
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: inputs.packages
+        with:
+          ref: ${{ inputs.packages }}
+          path: dist/packages
+          persist-credentials: false
+      - if: inputs.packages
+        run: |
+          cd dist/packages/inputs && shasum -a 256 -c SHA256SUMS
+          echo "WITH=node $GITHUB_WORKSPACE/scripts/with-packages.mjs $PWD" >> "$GITHUB_ENV"
+      - run: |
+          sw_vers; sysctl -n hw.ncpu hw.memsize
+          $WITH npm ci --no-audit --no-fund
+          echo "$PWD/node_modules/node/bin" >> "$GITHUB_PATH"
+          mkdir results
+      - name: Build
+        timeout-minutes: 8
+        run: |
+          npm run package:kernel
+          npm run package:mac
+          du -sm "dist/Fishball Desktop-darwin-arm64"
+      - name: Sign for a trial, and use everything native in the kernel
+        # Without a certificate: the runtime and the rights of a release, but nobody's name.
+        id: sign
+        timeout-minutes: 4
+        run: npm run sign:mac -- --trial
+      # Each of the next steps runs whatever became of the one before it, so that one run shows as much as it can.
+      - name: A new user, from the first download to a task done by the local DSH
+        if: ${{ !cancelled() && steps.sign.outcome == 'success' }}
+        timeout-minutes: 7
+        run: |
+          node scripts/bundle-installer-trial.mjs mac
+          node dist/trial-mac/installer-trial.mjs results
+      - name: The packaged app
+        if: ${{ !cancelled() && steps.sign.outcome == 'success' }}
+        timeout-minutes: 8
+        env:
+          SCREENSHOTS: ${{ github.workspace }}/results
+        run: |
+          node scripts/smoke-app.mjs || failed=1
+          node --test --test-force-exit --test-timeout=300000 "test/app/*.test.mjs" || failed=1
+          exit ${failed:-0}
+      - name: Updates of the kernel
+        if: ${{ !cancelled() && steps.sign.outcome == 'success' }}
+        timeout-minutes: 8
+        run: npm run test:upgrade
+      - name: Pictures
+        # Small ones, in the log, where they can be read without an artifact.
+        if: ${{ !cancelled() && steps.sign.outcome == 'success' }}
+        timeout-minutes: 1
+        run: |
+          for file in results/*.png; do
+            sips -s format jpeg -s formatOptions 60 --resampleWidth 900 "$file" --out "$file.jpg" > /dev/null
+            echo "PICTURE $(basename "$file" .png) $(base64 -i "$file.jpg" | tr -d '\n')"
+          done

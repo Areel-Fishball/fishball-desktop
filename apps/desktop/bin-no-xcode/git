@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stands before macOS's placeholder of the same name, which only opens a window. See src/tools.mjs.
+# An app opened from the Finder has no PATH to where git's other installers put it.
+for git in /opt/homebrew/bin/git /usr/local/bin/git /opt/local/bin/git; do
+  [ -x "$git" ] && exec "$git" "$@"
+done
+echo "git: not installed on this Mac. It comes with Apple's command line tools (xcode-select --install)." >&2
+exit 127

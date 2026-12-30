@@ -1,0 +1,69 @@
+/*
+ * Makes room for the window controls in a page that runs to the top edge. main.mjs adds this to the host's page, so
+ * an ordinary browser on the same host never sees it.
+ *
+ * DSH has its own layout for this, switched on by html[data-platform=darwin]. It cannot be used: its shortcut service
+ * then demands the bridge of DSH's own desktop app, and offering that bridge also turns on that app's updates,
+ * account and analytics.
+ *
+ * Chromium sets the titlebar-area values. They follow the zoom level and are empty in fullscreen, where macOS hides
+ * the controls; everything here then falls back to DSH's normal layout.
+ */
+html {
+  --shell-strip: env(titlebar-area-height, 0px);
+  --shell-controls: env(titlebar-area-x, 0px);
+}
+
+/* The one drag area. It is the first box of the page: later no-drag boxes are cut out of it. */
+html::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--shell-strip);
+  z-index: -1;
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+
+:is(
+  button, a, input, select, textarea, summary, label, iframe, video, [contenteditable]:not([contenteditable='false']),
+  [tabindex]:not([tabindex='-1']), [draggable='true'], [role='button'], [role='link'], [role='tab'], [role='switch'],
+  [role='checkbox'], [role='radio'], [role='slider'], [role='separator'], [role='textbox'], [role='combobox'],
+  [role='option'], [role='listbox'], [role='menu'], [role='menubar'], [role='dialog'], [role='alertdialog'],
+  [role='tooltip'], [data-side='sidebar'], [data-side='rightbar']
+) {
+  -webkit-app-region: no-drag;
+}
+
+/* The sidebar's first row, as full sidebar, icon rail and drawer. It starts about 20px down by itself. */
+[data-window-drag]:has(> [data-sidebar-toggle]) {
+  margin-top: max(0px, var(--shell-strip) - 18px);
+}
+
+/* Narrow window: the button that opens the drawer sits at the left edge, and pages keep `leading-clearance` free. */
+[data-shell-leading] {
+  margin-left: max(0px, var(--shell-controls) - 8px);
+}
+
+/* DSH sets the same value by a longer selector. */
+[data-sidebar-drawer] {
+  --dsh-frame-leading-clearance: calc(48px + max(0px, var(--shell-controls) - 8px)) !important;
+}
+
+/* The right panel can cover the whole window, tabs included. */
+[data-sidebar-right-panel='fullscreen'] [data-dockkit-strip] {
+  padding-left: max(14px, var(--shell-controls));
+}
+
+/* The controls are wider than the icon rail. Let the rail start below them, or its edge runs through the last one. */
+[data-sidebar-collapsed]:not([data-sidebar-drawer])::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--shell-controls);
+  height: var(--shell-strip);
+  z-index: 1;
+  pointer-events: none;
+  background: var(--dsw-alias-bg-base);
+}

@@ -1,0 +1,9 @@
+# Ubuntu 23.10 and later refuse namespaces to ordinary programs, and Chromium's sandbox needs them. This profile
+# allows them to this one program and limits nothing else.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile fishball-desktop "/opt/fishball-desktop/fishball-desktop" flags=(unconfined) {
+  userns,
+  include if exists <local/fishball-desktop>
+}

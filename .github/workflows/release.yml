@@ -1,0 +1,140 @@
+# Builds what people download, for Linux and Windows, and tries that very Windows installer with the kernel and the fishball-core that are on npm. Started by hand
+# only. It publishes nothing: the files stay with the run, for the owner to release. fishball-core, the connector and the kernel must be on npm before.
+# With `sign`, SignPath signs the Windows files. It takes only files that this workflow has built on GitHub's machines, and waits until an approver
+# has allowed each of the two requests on signpath.io. It needs the secret SIGNPATH_API_TOKEN and the variables SIGNPATH_ORGANIZATION, SIGNPATH_PROJECT
+# and SIGNPATH_POLICY. See CODE_SIGNING_POLICY.md.
+name: Release files
+on:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Have the Windows files signed. Without it they are a test version.
+        type: boolean
+        default: false
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: release
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # Most of it is waiting for the approver.
+    timeout-minutes: ${{ inputs.sign && 240 || 20 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci --no-audit --no-fund
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
+      - name: Build
+        run: |
+          echo "$PWD/node_modules/node/bin" >> "$GITHUB_PATH"
+          export PATH="$PWD/node_modules/node/bin:$PATH"
+          npm run build
+          npm test
+          npm run package:kernel
+          npm run package:linux
+      - name: Windows, not signed
+        if: ${{ !inputs.sign }}
+        run: npm run package:windows
+
+      - name: Windows, the program and the uninstaller
+        if: inputs.sign
+        run: npm run package:windows -- --parts
+      - uses: actions/upload-artifact@v4
+        if: inputs.sign
+        id: parts
+        with:
+          name: to-sign-1-program
+          path: dist/windows-parts
+          retention-days: 3
+      - uses: signpath/github-action-submit-signing-request@v3
+        if: inputs.sign
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          artifact-configuration-slug: program
+          github-artifact-id: ${{ steps.parts.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 6000
+          output-artifact-directory: dist/signed-parts
+      - name: Windows, the installer around them
+        if: inputs.sign
+        run: npm run package:windows -- --signed dist/signed-parts
+      - uses: actions/upload-artifact@v4
+        if: inputs.sign
+        id: installer
+        with:
+          name: to-sign-2-installer
+          path: dist/*-setup.exe
+          retention-days: 3
+      - uses: signpath/github-action-submit-signing-request@v3
+        if: inputs.sign
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 6000
+          output-artifact-directory: dist/signed-installer
+
+      - name: Collect
+        run: |
+          mkdir release
+          cp dist/*.deb release/
+          if [ -d dist/signed-installer ]; then cp dist/signed-installer/*.exe release/; else cp dist/*-setup.exe release/; fi
+          (cd release && sha256sum * | tee SHA256SUMS)
+          # Two packages of the same files differ in their times. This says whether the files are the same.
+          for folder in dist/fishball-desktop-*; do echo "CONTENTS $(basename "$folder") $(cd "$folder" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release
+          retention-days: 7
+          compression-level: 0
+      # A signed installer has another name, which the trial does not know yet.
+      - if: ${{ !inputs.sign }}
+        run: |
+          node_modules/node/bin/node scripts/bundle-installer-trial.mjs windows
+          cmp release/*.exe dist/trial-windows/*-setup.exe
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.sign }}
+        with:
+          name: trial-windows
+          path: dist/trial-windows
+          retention-days: 1
+          compression-level: 0
+  windows:
+    if: ${{ !inputs.sign }}
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: trial-windows
+          path: trial
+      - name: Try to turn on Defender as on a user's PC
+        run: |
+          $paths = (Get-MpPreference).ExclusionPath
+          if ($paths) { Remove-MpPreference -ExclusionPath $paths }
+          Set-MpPreference -DisableRealtimeMonitoring $false
+          for ($i = 0; $i -lt 30 -and -not (Get-MpComputerStatus).RealTimeProtectionEnabled; $i++) { Start-Sleep 1 }
+          New-Item -ItemType Directory D:\data | Out-Null
+          New-Item -ItemType Junction -Path "$env:LOCALAPPDATA\fishball-desktop" -Target D:\data | Out-Null
+      - name: Trial with what is on npm
+        env:
+          TRIAL_REGISTRY: npm
+          TRIAL_MINUTES: 42
+        run: |
+          (Get-FileHash trial/*-setup.exe -Algorithm SHA256).Hash.ToLower()
+          node trial/installer-trial.mjs results

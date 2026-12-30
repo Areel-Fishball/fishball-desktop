@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+target=/etc/apparmor.d/fishball-desktop
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  if [ -e "$target" ]; then
+    if aa-enabled --quiet 2>/dev/null; then apparmor_parser --remove "$target" 2>/dev/null || true; fi
+    rm -f "$target"
+  fi
+  if command -v update-desktop-database >/dev/null; then update-desktop-database -q /usr/share/applications || true; fi
+fi

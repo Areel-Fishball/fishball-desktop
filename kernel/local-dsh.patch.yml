@@ -1,0 +1,34 @@
+# What the local DSH never runs. The same rows as in fishball-generic and overlay.patch.yml, for the same reasons; a row that a new
+# DSH has renamed fails the kernel's check. Nothing about models belongs here: its pages could not change what this file sets.
+
+# DeepSeek account, and the models and web search that need it
+- { id: deepseek-account, disabled: true }
+- { id: deepseek-auth, disabled: true }
+- { id: ui-settings-account, disabled: true }
+- { id: ui-account-notifications, disabled: true }
+- { id: deepseek-chat-import, disabled: true }
+- { id: llm-deepseek, disabled: true }
+- { id: llm-deepseek-account, disabled: true }
+- { id: web-search-deepseek, disabled: true }
+- { id: web-deepseek-api, disabled: true }
+- { id: ui-settings-web-search, disabled: true }
+- id: ui-settings-models
+  config:
+    credentialOnboarding: false
+
+# Uploads and telemetry
+- { id: session-log-deepseek, disabled: true }
+- { id: ui-settings-session-log, disabled: true }
+- { id: plugin-package-inventory-deepseek, disabled: true }
+- { id: deepseek-llm-api-extensions, disabled: true }
+- { id: session-telemetry-otel, disabled: true }
+- { id: desktop-product-telemetry, disabled: true }
+- { id: product-analytics, disabled: true }
+
+# Computer use
+- { id: ui-cua, disabled: true }
+- { id: cua-runtime, disabled: true }
+
+- insert:
+    - { id: fishball-computer-use-off, name: ./computer-use-off.mjs }
+    - { id: fishball-local-dsh-bridge, name: ./local-dsh-bridge.mjs }

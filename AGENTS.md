@@ -1,0 +1,114 @@
+# Fishball Desktop
+
+An npm overlay on DSH, not a fork: pinned `@deepseek-ai/dsh` and `fishball-core`, four plugins of ours, and a thin
+Electron shell. Pins: `versions.json`. Upgrades: `docs/UPGRADE.md`.
+The app has no Fishball or DSH in it: it downloads two npm packages, `fishball-core` and the kernel with DSH. `docs/KERNEL.md` has the interface between them; read it before you
+change `kernel` or `apps/desktop/src`.
+
+## Commands
+
+```bash
+npm ci
+npm run build      # type-check, then bundle the plugins into packages/*/lib
+npm test
+npm run smoke      # needs a build; boots DSH in temporary homes
+npm run test:browser  # needs a build and Google Chrome, or CHROME_PATH; about 2 minutes
+npm run package:kernel  # makes, installs and checks the kernel package; needs npm's registry the first time. It publishes nothing
+npm run package:mac   # builds "dist/Fishball Desktop-darwin-arm64/Fishball Desktop.app"
+npm run sign:mac      # needs package:mac and the owner's certificate, or `-- --trial` without one; docs/SIGNING.md
+npm run smoke:app     # needs package:mac and package:kernel; starts the app several times, then runs test/app
+npm run test:upgrade  # the same; the first download and updates inside the app, one file after the other
+node test/upgrade/next-fishball.mjs <package of an earlier kernel>  # an update from a real earlier kernel, and clicks on notifications; read its head first
+npm run test:local-dsh   # needs a build; the local DSH with a real DSH and a stand-in model, docs/LOCAL-DSH.md
+node test/platform/kernel-trial.mjs <unpacked Electron> <results>  # Linux and Windows: the shell downloads the kernel; needs package:kernel
+npm run sync:upstream -- --check  # are the pins current? Without --check it raises them
+npm run dev        # builds and runs the profile in .dev/dsh
+npm run profile -- --dsh-home <dir>
+npm run icon       # redraw the app icon from the official logo, see apps/desktop/assets/README.md
+npm run fixtures   # regenerate the synthetic transcripts
+```
+
+npm scripts use the pinned Node 24.24.0 from `node_modules/.bin`. Your system Node may be too old for DSH, so
+do not call the scripts with it.
+
+Two checks run by hand:
+
+- `node_modules/.bin/node packages/fishball-notifications/test/real-cards.mjs answered`: notifications in the packaged app. macOS
+  asks about notifications once, and quitting before the answer leaves them denied. So run it only on a Mac where that question
+  has been answered; without `answered` it refuses. The other tests file no card, so they never cause the question.
+- `node_modules/.bin/node test/browser/real-transcripts.mjs [agent]`: opens this Mac's own sessions in the viewer, under a sandbox
+  that refuses writes to the agent folders. It prints counts only. `SCREENSHOTS=<dir>` keeps pictures of real content: delete them.
+
+## Windows and Linux
+
+- `npm run package:linux` makes the .deb (needs `dpkg-deb`), `npm run package:windows` the installer for Windows (needs `makensis`, also on Linux). Both need no kernel.
+- What differs between systems is in `apps/desktop/src/platform.mjs`, the process list in `processes.mjs`, the tools' folders in `tools.mjs`, and the installers in
+  `apps/desktop/installer`.
+- An installer for Windows that is not signed calls itself a test version, and so do the window's title and the version of its app. A signed one is made in two steps, see
+  `scripts/package-windows.mjs` and `.github/workflows/release.yml`. SignPath signs what that workflow has built from this repository: `CODE_SIGNING_POLICY.md`.
+- `test/platform/installer-trial.mjs` installs, starts, updates and uninstalls the real thing. It uses the real system, so only on a computer that is thrown away.
+- `.github/workflows/windows-trial.yml` builds and tries both on GitHub's machines. It starts only by hand and must stay within GitHub's free minutes. GitHub's Windows is a
+  Server, so Smart App Control and SmartScreen are not tested there.
+
+## Hard rules
+
+- Never edit or patch files of DSH or fishball-core.
+- Never write to `~/.dsh`, `~/.claude`, `~/.codex`, `~/.gemini` or Orca's data, and never run DSH against the real home.
+- Never open a SQLite database in an agent folder, not even read-only. Read transcript files only.
+- Never put real transcript content in the repo, logs or reports. Fixtures are synthetic.
+- Clients send opaque session keys, never paths. Route errors carry no path and no transcript text.
+- No telemetry, licensing, export or sharing.
+- Do not weaken or skip a check to make it pass.
+
+## Who owns what
+
+| Area | Files |
+|---|---|
+| Shell and release | `apps/desktop`, `scripts`, `versions.json`, root `package.json` and lockfile |
+| Claude Code and Codex adapters, index, tail, routes | `packages/local-agents/src/host`, except the two files below |
+| DSH and Antigravity adapters | `packages/local-agents/src/host/adapters/{dsh,antigravity}*.ts` |
+| Viewer UI | `packages/local-agents/src/client` |
+| Branding and onboarding | `packages/generic` |
+| Notifications | `packages/fishball-notifications`, `apps/desktop/src/{notifications.mjs,preload.cjs}` |
+| The local DSH | `packages/local-dsh`, `kernel/local-dsh*`, `test/local-dsh` |
+| Built-in tools | `apps/desktop/{bin,bin-no-xcode}`, `apps/desktop/src/tools.mjs`, `kernel/{repair,package-manager}.mjs`, `scripts/lib/tools.mjs` |
+| The kernel package | `kernel`, `scripts/package-kernel.mjs`, `scripts/lib/kernel*.mjs` |
+| Its download and updates in the app | `apps/desktop/src/{boot,check,cover,installer,runtimes,setup,signatures,update-worker,updates,versions,worker}.mjs`, `test/upgrade` |
+| Tests of everything together | `test`, with the shared home, host and browser setup in `test/browser/host.mjs` |
+| Frozen: agree before changing | `packages/contract`, `packages/local-agents/src/host/adapters/registry.ts` |
+
+Put each area's tests in its own file under the package's `test` folder.
+
+## Notes
+
+- A test or script that starts a process calls `track` from `scripts/lib/cleanup.mjs`, so that nothing stays on the Mac even when
+  the run is killed. End processes only by PIDs you started, never by a name.
+- `playwright-core` is pinned once, in the root `package.json`. The browser tests use the installed Chrome.
+- A new plugin goes into `kernel/profile.json` and the lists in `scripts/build.mjs` and `scripts/lib/upstream.mjs`.
+- Shell and kernel meet only through the interface in `docs/KERNEL.md`: `apps/desktop/src` imports nothing from `kernel` or a DSH package, and `kernel` nothing from
+  `apps/desktop`. A kernel that is out must run in an app that is out, so what breaks that list needs a new number.
+- Tests that start the app set `FISHBALL_REGISTRY` (only a loopback address counts), so that none downloads a kernel by the way. They link the kernel from
+  `package:kernel` into their home, so run that again after a change in `kernel`, a plugin or `fishball-core`.
+- `npm` and `pnpm` are development dependencies because `scripts/build.mjs` copies them into `apps/desktop/lib`, from where the app
+  ships them. `src/tools.mjs` puts them on the host's PATH. Stay on pnpm 11: 12 is a native program with an install script. A
+  new major needs a new store, which `kernel/repair.mjs` takes care of. DSH and fishball-core rely on pnpm's messages.
+- The host and its helpers need `ELECTRON_RUN_AS_NODE`, so it stays in the host's environment. `bin/lib` takes it out for a session's commands
+  (through `BASH_ENV`) and for scripts of npm and pnpm; otherwise no Electron program would open there. MCP servers still get it.
+- `apps/desktop/bin-no-xcode` is on PATH only without Apple's command line tools, before `/usr/bin`: macOS has programs of the same
+  names there that open an install window.
+- With the hardened runtime macOS loads code by its signature, and `scripts/entitlements` has the exceptions. A new DSH can bring new programs:
+  `scripts/native-check.mjs` uses all that is native in a kernel with the rights of the app. Add a new kind there.
+- `apps/desktop/lib` also has npm's installer library, bundled by `scripts/build.mjs`.
+- `fishball-core` stays last in the profile's bundles. Its patch only reaches rows from earlier bundles.
+- A patch's `config` replaces the row's whole config, so restate the keys you keep.
+- The `overrides` in `package.json` exist because fishball-core's `*` peers do not match prerelease versions. Update them
+  with the DSH pin; a test checks this.
+- `entry "dsh-instance" not found` on start is expected. Any other missing entry fails the smoke test.
+- `kernel/overlay.patch.yml` is given to DSH with `--patch` at every start, in the app and in the scripts. DSH applies it
+  after the bundles, the profile and the user's own patch. Put there only what must hold whatever the user switches off.
+- It switches off computer use, and withdraws its instructions from old conversations (`computer-use-off.mjs`). Otherwise DSH
+  starts a detached helper (`dsh-cua-native`, sockets in `/tmp/dsh-cua-<uid>`) some seconds after start, which copies itself
+  to the real `~/Library/Application Support/DeepSeek Harness/Computer Use/`. A DSH that a developer uses themselves has the same paths: never
+  delete them, and tell processes apart by path. `test/app/computer-use.test.mjs` checks this.
+- The quit checks still look for that helper. All hosts share one, so another host's helper is not a leftover: see
+  `withoutClients` in `apps/desktop/src/processes.mjs`.

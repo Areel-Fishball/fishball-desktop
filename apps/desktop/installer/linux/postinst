@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+profile=/opt/fishball-desktop/resources/apparmor
+target=/etc/apparmor.d/fishball-desktop
+if [ "$1" = configure ]; then
+  # Older systems do not know this kind of profile, and do not need it.
+  if command -v apparmor_parser >/dev/null && apparmor_parser --skip-kernel-load --skip-cache "$profile" >/dev/null 2>&1; then
+    cp "$profile" "$target"
+    if aa-enabled --quiet 2>/dev/null; then apparmor_parser --replace --write-cache --skip-read-cache "$target" || true; fi
+  fi
+  if command -v update-desktop-database >/dev/null; then update-desktop-database -q /usr/share/applications || true; fi
+  if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true; fi
+fi

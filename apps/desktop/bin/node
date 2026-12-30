@@ -1,0 +1,4 @@
+#!/bin/sh
+# Node for a Mac without one: the app's own binary. See src/tools.mjs.
+app=$(cd "${0%/*}/.." && pwd -P) || exit 127
+ELECTRON_RUN_AS_NODE=1 exec "${FISHBALL_NODE:-${app%/*/*}/MacOS/Fishball Desktop}" "$@"

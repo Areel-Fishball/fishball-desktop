@@ -1,0 +1,7 @@
+node_modules/
+packages/*/lib/
+apps/desktop/lib/
+dist/
+.dev/
+.DS_Store
+*.log
