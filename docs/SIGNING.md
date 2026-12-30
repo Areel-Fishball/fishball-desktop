@@ -31,21 +31,30 @@ Everyone can read the name on the certificate in the signature of the app. For a
 npm ci && npm run package:kernel && npm run package:mac
 npm run sign:mac                 # the first time macOS asks for the key: enter the Mac's password and choose Always Allow
 npm run smoke:app && npm run test:upgrade      # with windows, best in the virtual machine
-npm run notarize:mac             # sends about 140 MB to Apple, waits, and makes the zip for the download page
+npm run notarize:mac             # sends about 140 MB to Apple, waits, and attaches the answer to the app
+npm run package:dmg              # puts that app into the .dmg for the download page, and signs it. No window opens
+npm run notarize:mac -- --dmg    # the same check by Apple for the .dmg
 ```
+
+Apple checks both, the app first: so the copy that a person drags out has the answer itself, and opens without a network even at the first time.
 
 While `fishball-core` and `dsh-agent-connector` of this version are not on npm, plain `npm ci` fails. Then use `node scripts/with-packages.mjs <folder with their .tgz files> npm ci`.
 
-The first time, Apple took about 23 minutes. If the wait is cut off, do not send the app again: `npm run notarize:mac -- --id <submission>`, with the id that it printed, goes on. Until then leave
-`dist/Fishball Desktop-darwin-arm64` as it is.
+The first time, Apple took about 23 minutes. If the wait is cut off, do not send the app again: `npm run notarize:mac -- --id <submission>`, with the id that it printed, goes on (`-- --dmg --id <submission>` for the .dmg). Until then leave
+`dist` as it is.
 
 These commands run with the Node in `node_modules`. The Mac's own Node only starts `npm ci`: a warning there that it is too old changes nothing in the app.
 
 `fishball-core` and the kernel must be on npm before the app is given to anyone, see `docs/KERNEL.md`.
 
-Then take `scripts/check-download.sh`, `scripts/native-check.mjs` and the zip to a clean Mac, and run `./check-download.sh <zip>` in Terminal there. It gives the copy the mark of
-a download, wants Gatekeeper to accept it as "Notarized Developer ID", opens it, waits until the Fishball that it downloads answers, and uses everything native in it. Before the first public release, also open the app on another
+Then take `scripts/check-download.sh`, `scripts/native-check.mjs` and the .dmg to a clean Mac, and run `./check-download.sh <dmg>` in Terminal there. It gives the .dmg the mark of
+a download, wants Gatekeeper to accept it as "Notarized Developer ID", opens it in the Finder and waits until you have dragged the app to Applications. Then it wants the same of that copy,
+opens it, waits until the Fishball that it downloads answers, and uses everything native in it. Before the first public release, also open the app on another
 clean one **without a network**: macOS must let it in, and its window say that there is no connection. That proves that Apple's answer is attached. A copy of the machine is quickest.
+
+**The window of the .dmg.** `scripts/lib/disk-image.mjs` writes its layout, without the Finder, so no script needs a screen for it. The picture is in `apps/desktop/assets/disk-image`. The Finder
+writes the names of the icons in black there, in dark mode as well, so everything below them must be light. Look at the window in light and dark mode on the clean Mac.
+The .dmg is made with `hdiutil`, which macOS 27 calls deprecated: once it goes, `diskutil image` takes its place.
 
 A build that is changed after signing, even by one file, is blocked. So never edit the app; start again at `package:mac`.
 
@@ -65,7 +74,7 @@ It cannot show whether macOS really lets Chromium's helpers load the app's frame
 In this order, as each one rests on the one before it. None of it can be seen without the certificate.
 
 **Shown so far**, by the first signature for release, of 1.5.0 on 2026-12-29: 1, 2 and 3. For 1 the app was started directly on the Mac that signed it, and its window worked; `smoke:app` has not run on a copy
-signed for release. macOS also accepts the copy from the zip there, with the mark of a download, as "Notarized Developer ID". **Still open:** 4, 5, 6 and 7.
+signed for release. macOS also accepts a copy there with the mark of a download, as "Notarized Developer ID". **Still open:** 4, 5, 6 and 7.
 
 1. **Chromium's helpers start.** They get `allow-jit` and nothing else, so macOS lets them load the app's framework only when both have the owner's team. The trial could not show this. If
    it fails, the window stays empty or the app ends at once. `sign:mac` stops when a part of `Contents/Frameworks` has another team; then `smoke:app`.

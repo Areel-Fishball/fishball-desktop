@@ -16,6 +16,7 @@ npm run test:browser  # needs a build and Google Chrome, or CHROME_PATH; about 2
 npm run package:kernel  # makes, installs and checks the kernel package; needs npm's registry the first time. It publishes nothing
 npm run package:mac   # builds "dist/Fishball Desktop-darwin-arm64/Fishball Desktop.app"
 npm run sign:mac      # needs package:mac and the owner's certificate, or `-- --trial` without one; docs/SIGNING.md
+npm run package:dmg   # needs a signed app with Apple's answer, or `-- --trial` with any; the file for the download page. No window opens
 npm run smoke:app     # needs package:mac and package:kernel; starts the app several times, then runs test/app
 npm run test:upgrade  # the same; the first download and updates inside the app, one file after the other
 node test/upgrade/next-fishball.mjs <package of an earlier kernel>  # an update from a real earlier kernel, and clicks on notifications; read its head first

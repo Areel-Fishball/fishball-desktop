@@ -25,6 +25,7 @@
     "package:windows": "npm run build && node scripts/package-windows.mjs",
     "sign:mac": "node scripts/sign-mac.mjs",
     "notarize:mac": "node scripts/notarize-mac.mjs",
+    "package:dmg": "node scripts/package-dmg.mjs",
     "smoke:app": "node scripts/smoke-app.mjs && node --test --test-force-exit --test-timeout=300000 \"test/app/*.test.mjs\"",
     "test:local-dsh": "npm run build && node --test --test-concurrency=1 --test-force-exit --test-timeout=300000 \"test/local-dsh/*.test.mjs\"",
     "test:upgrade": "node --test --test-concurrency=1 --test-force-exit --test-timeout=1200000 \"test/upgrade/*.test.mjs\"",

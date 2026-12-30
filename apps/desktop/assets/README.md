@@ -11,3 +11,8 @@ of the single packages add a badge to it.
 
 `icon.icns` is made from it with `npm run icon`: scaled, clipped to a rounded tile and given Apple's margin. `icon.png` (Linux) and `icon.ico`
 (Windows) are made with `scripts/make-icon-other.cjs`, without the margin. Do not edit them.
+
+# The window of the .dmg
+
+`disk-image/background.svg` is ours, in the shapes and colours of <https://www.areel.org/dsh-fishball/>. The two PNG files are drawn from it with librsvg, `rsvg-convert -z 1` and `-z 2`, and
+reduced to 128 colours. `scripts/package-dmg.mjs` puts both into one file. `scripts/lib/disk-image.mjs` has the places of the icons and the size of the window; change them together.

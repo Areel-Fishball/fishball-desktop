@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 410" width="660" height="410">
+  <!-- The window of the .dmg, in the look of areel.org. Finder writes the names of the icons in black, in dark mode as well, so everything below them stays light.
+       The places of the icons are in scripts/lib/disk-image.mjs. The window shows the upper 350 points, and 59 less of them to someone who has Finder's bars on. -->
+  <rect width="660" height="410" fill="#f9d8e4"/>
+  <g fill="none" stroke="#ec0a6e" stroke-width="1" opacity=".2" transform="translate(0 -48)">
+    <path d="M-4 336C150 262 300 452 664 300"/><path d="M-4 345C150 274 300 456 664 311"/><path d="M-4 354C150 286 300 460 664 322"/>
+    <path d="M-4 363C150 298 300 464 664 333"/><path d="M-4 372C150 310 300 468 664 344"/><path d="M-4 381C150 322 300 472 664 355"/>
+  </g>
+  <path d="M0 0H128L0 71Z" fill="#147c84"/>
+  <path d="M-4 96L178 -5" stroke="#101010" stroke-width="5"/>
+  <path d="M34 17l19 -11 11 19 -19 11Z" fill="#cc504c"/>
+  <path d="M92 59l13 -7 7 13 -13 7Z" fill="#7653ac"/>
+  <path d="M590 0H660V52Z" fill="#f3c2d5"/>
+  <path d="M607 25l12 5 -5 12 -12 -5Z" fill="#a43067"/>
+  <path d="M634 60l14 4 -4 14 -14 -4Z" fill="#ec0a6e"/>
+  <path d="M0 354L131 410H0Z" fill="#382037"/>
+  <path d="M-4 326L200 413" stroke="#ec0a6e" stroke-width="7"/>
+  <circle cx="650" cy="396" r="72" fill="#7653ac"/>
+  <g fill="none" stroke="#f9d8e4" stroke-width="1.2" opacity=".7"><circle cx="650" cy="396" r="58"/><circle cx="650" cy="396" r="44"/><circle cx="650" cy="396" r="30"/></g>
+  <circle cx="650" cy="396" r="86" fill="none" stroke="#cc504c" stroke-width="7"/>
+  <circle cx="490" cy="162" r="104" fill="#fffafb"/>
+  <path d="M403.700 87A114.300 114.300 0 0 1 602 142" fill="none" stroke="#101010" stroke-width="5"/>
+  <path d="M250 162L370 141V113L426 162L370 211V183Z" fill="#a43067"/>
+  <path d="M250 162L370 141V113L426 162Z" fill="#ec0a6e"/>
+</svg>
