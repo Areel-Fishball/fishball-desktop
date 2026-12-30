@@ -13,7 +13,7 @@
 |---|---|---|
 | Windows 10 和 11，64 位 | `Fishball-Desktop-<版本>-test-setup.exe` | 测试版，未签名 |
 | Ubuntu 24.04 及同类系统，64 位 | `Fishball-Desktop-<版本>-amd64.deb` | |
-| Apple 芯片的 Mac | `Fishball-Desktop-<版本>-mac-arm64.zip` | 已签名，经苹果公证 |
+| Apple 芯片的 Mac | `Fishball-Desktop-<版本>-mac-arm64.dmg` | 已签名，经苹果公证 |
 
 **测试情况：** 目前只在 macOS 上由人实际用过。Windows 和 Linux 版只通过了自动测试。
 
@@ -28,6 +28,10 @@
 
 如果开着 **智能应用控制**（Windows 安全中心 > 应用和浏览器控制），Windows 11 会拦下这个版本，而且不能单独放行一个应用。
 请不要为了它关掉这项保护：这样的电脑暂时还不能用这个应用。
+
+### Mac
+
+打开文件，把 Fishball Desktop 拖到“应用程序”（Applications），再从那里打开。
 
 ### Linux
 

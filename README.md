@@ -14,7 +14,7 @@ From this repository's [Releases](../../releases) page.
 |---|---|---|
 | Windows 10 and 11, 64-bit | `Fishball-Desktop-<version>-test-setup.exe` | Test version, not signed |
 | Ubuntu 24.04 and similar, 64-bit | `Fishball-Desktop-<version>-amd64.deb` | |
-| Mac with Apple silicon | `Fishball-Desktop-<version>-mac-arm64.zip` | Signed, checked by Apple |
+| Mac with Apple silicon | `Fishball-Desktop-<version>-mac-arm64.dmg` | Signed, checked by Apple |
 
 **What has been tested:** people have used this app only on macOS. The versions for Windows and Linux have passed automated tests only.
 
@@ -29,6 +29,10 @@ It is not signed yet, so Windows does not know who made it. Download it only fro
 
 If **Smart App Control** is on (Windows Security > App & browser control), Windows 11 blocks this version, and there is no way to allow a single app.
 Please do not turn that protection off for it: the app cannot be used on such a computer yet.
+
+### Mac
+
+Open the file and drag Fishball Desktop onto Applications. Then open it from there.
 
 ### Linux
 

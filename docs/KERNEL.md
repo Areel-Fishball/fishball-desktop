@@ -5,7 +5,7 @@ The app has three parts with versions of their own:
 | | Shell | Kernel | Fishball |
 |---|---|---|---|
 | What | Electron, the window, the download and the checks, `node`, `npm`, `npx`, `pnpm` | Our four plugins, the connector for the [local DSH](LOCAL-DSH.md), the host script, and the exact DSH with all that it needs | `fishball-core`, the same one that people install into their own DSH, with its amenities inside |
-| Reaches the user as | `Fishball Desktop.app`, about 0.3 GB, zip about 140 MB | the npm package `fishball-desktop-kernel`, about 3 MB, and the packages in its list: on an M-series Mac about 200 MB to download and 0.7 GB on disk | the npm package `fishball-core`, about 4 MB |
+| Reaches the user as | `Fishball Desktop.app`, about 0.3 GB, in a .dmg of about 140 MB | the npm package `fishball-desktop-kernel`, about 3 MB, and the packages in its list: on an M-series Mac about 200 MB to download and 0.7 GB on disk | the npm package `fishball-core`, about 4 MB |
 | Version | `version` in `apps/desktop/package.json` | `kernel` in `versions.json` | its own |
 | New one needed when | Electron, the shell or the interface below changes | DSH or a plugin of ours changes, or Fishball gets a new major version | Fishball changes. It needs no new kernel |
 

@@ -5,10 +5,12 @@ Antigravity. It is built on DeepSeek Harness (DSH) and `fishball-core`, and work
 
 Development: `../AGENTS.md`. What is downloaded, and how: `KERNEL.md`. Upgrades: `UPGRADE.md`.
 
-## Open it on another Mac
+## Install it
 
-No copy so far is signed by a known developer or checked by Apple, so macOS blocks it at first. `SIGNING.md` is the way to one that is. Do this only with a copy from
-someone you trust. It needs a Mac with Apple silicon.
+It needs a Mac with Apple silicon. Open the `.dmg` from the [Releases](../../../releases) page and drag Fishball Desktop onto Applications. That copy is signed and checked by Apple, so macOS only
+asks once whether to open an app from the internet.
+
+A copy that somebody has built without a certificate is blocked at first. Do this only with one from someone you trust:
 
 1. Move `Fishball Desktop.app` to the Applications folder.
 2. Open it. macOS refuses; close that message.
@@ -23,7 +25,7 @@ xattr -dr com.apple.quarantine "/Applications/Fishball Desktop.app"
 The first start needs a network: the app downloads the newest Fishball with its DSH from npm, about 200 MB, and checks it. It takes about 0.7 GB on the disk, and 1.4 GB should be
 free. If it is cut short, the next start goes on where it was. After that the app opens without a network.
 
-Not tested: none of this was tried on another Mac, and the wording in System Settings can differ between macOS versions.
+The wording in System Settings can differ between macOS versions.
 
 ## Updates
 
@@ -79,7 +81,6 @@ those of the packages they contain.
   `~/Library/Application Support/DeepSeek Harness/Computer Use/`. Your own DSH may use that folder, so do not delete it.
 - **Notifications.** macOS asks once, at the first Fishball card. If you decline or quit before answering, they stay off until
   you allow them in System Settings. The app cannot tell that they are off.
-- **Not signed by a known developer**, so macOS blocks a copy on another Mac at first: see "Open it on another Mac".
 - **Plugins that must be compiled**, and MCP servers in Python, need tools that the app does not bring: see "Built-in tools".
 - **Local Agents** shows sessions and cannot write to them. DSH sessions are read in every compressed format up to v4, not in
   the uncompressed form that DSH can be configured to write.
