@@ -1,0 +1,131 @@
+# A push to main publishes the kernel, fishball-desktop-kernel, when its version in versions.json is not on npm yet, with npm trusted publishing (OIDC): no npm token exists.
+# When npm has the version, the run is green if only text has changed since, and red if code has: that needs a new version.
+# On staging, on pull requests to main and by hand on any other branch, the same build and tests run, and nothing is published. The installers are not built here, see
+# release.yml. docs/RELEASING.md has the steps and the setup. npm's trusted publisher names this file and the environment npm-publish; both must match exactly.
+name: Kernel on npm
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+defaults:
+  run:
+    shell: bash # with pipefail
+jobs:
+  check:
+    name: Is this kernel on npm?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.state.outputs.version }}
+      publish: ${{ steps.state.outputs.publish }}
+      waits: ${{ steps.state.outputs.waits }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - id: state
+        run: node scripts/publish-kernel.mjs state 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The fishball-core and the connector that it needs are on npm
+        # On staging they may still be missing. Then nothing is packed there, as `npm ci` could not get them.
+        if: steps.state.outputs.waits && (github.ref == 'refs/heads/main' || github.event_name == 'pull_request')
+        run: exit 1
+
+  pack:
+    name: Build and test the kernel
+    needs: check
+    if: ${{ !needs.check.outputs.waits }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      FILE: dist/kernel/fishball-desktop-kernel-${{ needs.check.outputs.version }}.tgz
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: npm ci --no-audit --no-fund
+      - name: Build, and install and check the package as the app does
+        run: |
+          export PATH="$PWD/node_modules/node/bin:$PATH"
+          npm run package:kernel
+      - name: The tests, unless this is main with nothing to publish
+        if: github.ref != 'refs/heads/main' || needs.check.outputs.publish == 'true'
+        run: |
+          export PATH="$PWD/node_modules/node/bin:$PATH"
+          npm test
+          npm run smoke
+      - name: The file to publish is the one that was installed and checked
+        run: |
+          grep -F "sha512-$(openssl dgst -sha512 -binary "$FILE" | base64 -w0) " dist/kernel/installed/*.integrity
+          sha256sum "$FILE" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kernel
+          path: ${{ env.FILE }}
+          if-no-files-found: error
+          retention-days: 30
+      - name: A version that is on npm still has the same code, or it has to be raised
+        if: github.ref != 'refs/heads/main' || needs.check.outputs.publish != 'true'
+        # On staging this is a note: the version may be raised last. On main such a change would reach nobody.
+        continue-on-error: ${{ github.ref != 'refs/heads/main' && github.event_name != 'pull_request' }}
+        run: node_modules/node/bin/node scripts/publish-kernel.mjs compare "$FILE" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish to npm
+    needs: [check, pack]
+    if: github.ref == 'refs/heads/main' && needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC); also signs the provenance statement
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          # No registry-url: it writes an .npmrc for a token, and this job has none.
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install -g npm@11 # trusted publishing needs 11.5.1 or later
+      - uses: actions/download-artifact@v8
+        with:
+          name: kernel
+          path: ${{ runner.temp }}/kernel
+      - run: node scripts/publish-kernel.mjs publish "$RUNNER_TEMP"/kernel/*.tgz
+
+  tag:
+    name: Tag the published commit
+    needs: [check, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # the tag; no other job can write
+    steps:
+      # v<version> is the tag of the app's own Release.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: kernel-v${{ needs.check.outputs.version }}
+        run: |
+          at="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$TAG" | cut -f1)"
+          if [ -z "$at" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
+          elif [ "$at" != "$GITHUB_SHA" ]; then
+            echo "::error::$TAG is on $at already, but $GITHUB_SHA is what was published"
+            exit 1
+          fi
