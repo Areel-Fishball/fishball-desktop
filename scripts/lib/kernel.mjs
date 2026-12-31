@@ -119,15 +119,16 @@ export async function makeKernel(folder, version, { npm = process.env.npm_execpa
   const sizes = await sizesOf(lock)
   write('package.json', {
     name: KERNEL, version, description: 'What the Fishball Desktop app runs beside fishball-core: DSH and the app\'s own plugins. The app installs both by itself.', type: 'module',
-    author: root.author, license: root.license, engines, dependencies, bundleDependencies: own, fishballDesktop: { sizes },
+    author: root.author, license: root.license, repository: root.repository, engines, dependencies, bundleDependencies: own, fishballDesktop: { sizes },
   })
   return { sizes, dependencies, engines }
 }
 
-/** Without what macOS would add of its own. */
+/** Without what macOS would add of its own. On Linux two packages of the same files are the same file, so that what was tested can be recognized on npm by its hash. */
 export function packKernel(folder, file) {
   mkdirSync(join(file, '..'), { recursive: true })
   const names = ['package.json', 'LICENSE', 'kernel-lock.json', 'kernel', 'node_modules']
-  execFileSync('tar', ['-czf', file, ...process.platform === 'darwin' ? ['--no-mac-metadata', '-s', '|^|package/|'] : ['--transform', 's|^|package/|'], '-C', folder, ...names], { env: { ...process.env, COPYFILE_DISABLE: '1' } })
+  const options = process.platform === 'darwin' ? ['--no-mac-metadata', '-s', '|^|package/|'] : ['--transform', 's|^|package/|', '--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner']
+  execFileSync('tar', ['-czf', file, ...options, '-C', folder, ...names], { env: { ...process.env, COPYFILE_DISABLE: '1' } })
   return relative(ROOT, file)
 }

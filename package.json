@@ -4,6 +4,10 @@
   "private": true,
   "license": "MIT",
   "author": "Arrosin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Arrosam/fishball-desktop.git"
+  },
   "type": "module",
   "workspaces": [
     "packages/*",
