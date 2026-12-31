@@ -46,13 +46,13 @@ const { author } = JSON.parse(readFileSync(join(ROOT, 'node_modules/fishball-cor
 writeFileSync(join(root, 'DEBIAN/control'), `Package: ${NAME}
 Version: ${version}
 Architecture: amd64
-Maintainer: ${typeof author === 'string' ? author : author?.name ?? 'Arrosin'} <https://github.com/Arrosam/dsh-fishball>
+Maintainer: ${typeof author === 'string' ? author : author?.name ?? 'Arrosin'} <https://github.com/Areel-Fishball/dsh-fishball>
 Installed-Size: ${Math.ceil(bytes / 1024)}
 Depends: ${DEPENDS.join(', ')}
 Recommends: bubblewrap
 Section: devel
 Priority: optional
-Homepage: https://github.com/Arrosam/dsh-fishball
+Homepage: https://github.com/Areel-Fishball/dsh-fishball
 Description: Fishball as an app of its own
  Fishball keeps many agent sessions in order. At its first start the app
  downloads the newest Fishball with its DSH into the user's home folder.

@@ -3,7 +3,7 @@
 Fishball as an app of its own, for Windows, Linux and Mac. [中文](README.zh-CN.md)
 
 Fishball is an assistant that keeps many AI sessions in order, so that you do not have to. The app is built on
-[DeepSeek Harness (DSH)](https://www.npmjs.com/package/@deepseek-ai/dsh) and [Fishball](https://github.com/Arrosam/dsh-fishball), works with any model provider, and also shows the sessions of
+[DeepSeek Harness (DSH)](https://www.npmjs.com/package/@deepseek-ai/dsh) and [Fishball](https://github.com/Areel-Fishball/dsh-fishball), works with any model provider, and also shows the sessions of
 the coding agents on your computer (Claude Code, Codex, DSH and Antigravity), read-only.
 
 ## Download
@@ -67,6 +67,16 @@ How it is made: `AGENTS.md` and `docs/KERNEL.md`. More on using the Mac app: `do
 ## Code signing policy
 
 Who signs the Windows version, what is signed, and what the app sends to others: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+
+## The Fishball family
+
+Everything is at [github.com/Areel-Fishball](https://github.com/Areel-Fishball).
+
+| Repository | What it is | Who needs it |
+| --- | --- | --- |
+| [fishball-desktop](https://github.com/Areel-Fishball/fishball-desktop) | Fishball as an app for Windows, Linux and Mac | You want Fishball and have no DSH |
+| [dsh-fishball](https://github.com/Areel-Fishball/dsh-fishball) | Fishball as a plugin for DeepSeek Harness (DSH) | You already work in DSH |
+| [dsh-agent-connector](https://github.com/Areel-Fishball/dsh-agent-connector) | A DSH plugin that lets other agents and your phone manage its sessions over MCP | You want to drive a DSH from outside, with or without Fishball |
 
 ## License
 

@@ -2,7 +2,7 @@
 
 鱼丸的独立桌面应用，支持 Windows、Linux 和 Mac。[English](README.md)
 
-鱼丸帮你把很多 AI 会话管起来，省下你自己的精力。它基于 [DeepSeek Harness (DSH)](https://www.npmjs.com/package/@deepseek-ai/dsh) 和 [Fishball](https://github.com/Arrosam/dsh-fishball)，
+鱼丸帮你把很多 AI 会话管起来，省下你自己的精力。它基于 [DeepSeek Harness (DSH)](https://www.npmjs.com/package/@deepseek-ai/dsh) 和 [Fishball](https://github.com/Areel-Fishball/dsh-fishball)，
 可以用任何模型提供商，还能只读地查看这台电脑上编程智能体的会话（Claude Code、Codex、DSH 和 Antigravity）。
 
 ## 下载
@@ -56,6 +56,16 @@ Windows：设置 > 应用 > 安装的应用。Linux：`sudo apt remove fishball-
 ## 代码签名政策
 
 谁来签名、签什么、应用会把什么发给别人：[CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)。
+
+## 鱼丸全家
+
+全部仓库都在 [github.com/Areel-Fishball](https://github.com/Areel-Fishball)。
+
+| 仓库 | 是什么 | 适合谁 |
+| --- | --- | --- |
+| [fishball-desktop](https://github.com/Areel-Fishball/fishball-desktop) | 鱼丸（Fishball）的桌面应用，支持 Windows、Linux 和 Mac | 想用鱼丸，还没有装 DSH |
+| [dsh-fishball](https://github.com/Areel-Fishball/dsh-fishball) | 鱼丸的 DeepSeek Harness (DSH) 插件 | 已经在用 DSH |
+| [dsh-agent-connector](https://github.com/Areel-Fishball/dsh-agent-connector) | DSH 插件，让别的 agent 和你的手机通过 MCP 管理 DSH 的会话 | 想从外面操控一台 DSH，用不用鱼丸都行 |
 
 ## 许可证
 

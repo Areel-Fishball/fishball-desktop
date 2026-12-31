@@ -6,7 +6,7 @@
   "author": "Arrosin",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Arrosam/fishball-desktop.git"
+    "url": "git+https://github.com/Areel-Fishball/fishball-desktop.git"
   },
   "type": "module",
   "workspaces": [
