@@ -30,7 +30,7 @@ Below, a kernel on the user's computer always means the two together.
 It stops when the versions do not fit together: `dsh-agent-connector` has the version of `fishball-core`, and the kernel that version or a later patch of it. So first
 publish `fishball-core` and `dsh-agent-connector`, then run `npm run sync:upstream`, and only then make the kernel.
 
-The owner publishes it (`npm publish dist/kernel/fishball-desktop-kernel-<version>.tgz`). Run `test:upgrade` before. To take a bad one back, `npm deprecate` it and publish a higher
+A push to `main` with a new `kernel` in `versions.json` publishes it, see [RELEASING.md](RELEASING.md). Run `test:upgrade` before. To take a bad one back, `npm deprecate` it and publish a higher
 version: apps never offer a deprecated kernel, but do not leave one that already runs.
 
 ## Which two go together
@@ -148,7 +148,8 @@ Only the kernel that runs stays on the disk. If `current.json` is lost, the newe
 - `fishball-works` looks at DSH's conversations and at `fishball-core`. Trouble elsewhere, such as in the Task Board's own data, is not found.
 - A plugin that the user added stays in the profile, but a new DSH skips it if its `engines.dsh` does not fit.
 - The checks do not open a page or ask a model. A kernel that only breaks in use is not found.
-- Who can publish `fishball-desktop-kernel` or `fishball-core` on npm can run code on every computer with this app. Apple's check covers neither. So that npm account needs two-factor sign-in.
+- Who can publish `fishball-desktop-kernel` or `fishball-core` on npm can run code on every computer with this app, and so can who can push to `main` here or in Fishball's repository. Apple's check covers neither. So
+  the npm and GitHub accounts need two-factor sign-in.
 
 **DSH's own updates.** DSH has no updater of itself. Its Plugins page can update plugins from npm, but refuses the linked ones, which are ours and `fishball-core`, and DSH takes packages of the
 kernel before those of the profile. So there is no conflict.

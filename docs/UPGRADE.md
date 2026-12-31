@@ -35,7 +35,7 @@ node_modules/.bin/node packages/fishball-notifications/test/real-cards.mjs answe
 Before a fishball-core and its connector are on npm, all of this works with their packed files in a folder: put `node scripts/with-packages.mjs <folder>` before
 `npm run sync:upstream` and `npm ci`. The lockfile is then the one from after the release, as long as the very same files are published. If they are not, `npm ci` says so: run `sync:upstream` again.
 
-Any failure means no release. The owner then publishes `fishball-core` and the connector, then the kernel, see `docs/KERNEL.md`. A new app comes after the kernel that it needs. Three checks cover things of ours that rest on DSH internals, which can change without a
+Any failure means no release. All of this happens on `staging`. Then the connector, `fishball-core` and the kernel go out in this order, each by a merge to `main` of its repository, see `docs/RELEASING.md`. A new app comes after the kernel that it needs. Three checks cover things of ours that rest on DSH internals, which can change without a
 version telling us, so never leave them out:
 
 - `npm run test:browser`: the viewer blocks remote images by relying on how DSH renders Markdown, and

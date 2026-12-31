@@ -48,6 +48,7 @@ Two checks run by hand:
 - An installer for Windows that is not signed calls itself a test version, and so do the window's title and the version of its app. A signed one is made in two steps, see
   `scripts/package-windows.mjs` and `.github/workflows/release.yml`. SignPath signs what that workflow has built from this repository: `CODE_SIGNING_POLICY.md`.
 - `test/platform/installer-trial.mjs` installs, starts, updates and uninstalls the real thing. It uses the real system, so only on a computer that is thrown away.
+- `.github/workflows/publish.yml` publishes the kernel to npm, see `docs/RELEASING.md`. It builds no installer.
 - `.github/workflows/windows-trial.yml` builds and tries both on GitHub's machines. It starts only by hand and must stay within GitHub's free minutes. GitHub's Windows is a
   Server, so Smart App Control and SmartScreen are not tested there.
 
@@ -60,6 +61,7 @@ Two checks run by hand:
 - Clients send opaque session keys, never paths. Route errors carry no path and no transcript text.
 - No telemetry, licensing, export or sharing.
 - Do not weaken or skip a check to make it pass.
+- A push to `main` publishes the kernel to every user when its version is new, see `docs/RELEASING.md`. Each push to `main` or `staging` needs the owner's own yes.
 
 ## Who owns what
 

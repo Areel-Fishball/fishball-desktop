@@ -1,0 +1,40 @@
+# Releasing
+
+Two things go out from here, each with a version of its own:
+
+| | Kernel | App |
+|---|---|---|
+| What | the npm package `fishball-desktop-kernel` | the installers on the Releases page |
+| Version | `kernel` in `versions.json` | `version` in `apps/desktop/package.json` |
+| How | **a push to `main` publishes it** when that version is not on npm yet, `.github/workflows/publish.yml` | by hand, `.github/workflows/release.yml`, and `docs/SIGNING.md` for the Mac |
+| Tag | `kernel-v<version>`, set by the workflow | `v<version>`, with the Release |
+
+Nobody is asked before the kernel goes out: merging to `main` is the decision to publish. **Every app downloads a new kernel by itself** within a day, so nothing gets to `main` that
+was not tested on `staging`.
+
+When npm has the version, nothing is published, and the run compares the kernel of this commit with the one on npm. If nothing or only text differs (READMEs, licences, notices, what a `package.json`
+says about its package), it is green, so a corrected README or a change of the app alone can go to `main` at any time. If code of the kernel differs, it is red and says "raise the version", because the change would
+reach nobody.
+
+## A kernel
+
+1. Work on a branch, and merge what is ready into `staging`. Every push there builds the kernel, installs and checks it as the app does and runs `npm test` and `npm run smoke`, and
+   publishes nothing. While `fishball-core` or the connector that it needs is not on npm, it only says so: use `scripts/with-packages.mjs` as in `docs/UPGRADE.md`.
+2. Do the steps in `docs/UPGRADE.md` with `staging`, and raise `kernel` in `versions.json`. The kernel that the run has made is its artifact `kernel`, and its SHA-256 is in the summary.
+3. `fishball-core` and `dsh-agent-connector` are on npm, from their own repositories. If not, the run on `main` stops before it builds.
+4. Merge `staging` into `main` once and push. The run builds and tests the kernel again and publishes the very file that it has tested. On Linux the same files make the same package, so its SHA-256 is
+   the one from `staging`, as long as nothing else has changed.
+5. If the app needs that kernel, or has changed itself, build and try the installers with `release.yml` once the kernel is on npm. It takes everything from there.
+
+The run stops before anything is out when the version is older than npm's `latest`. On `staging`, "raise the version" is only a note. `x.y.z` goes out as `latest`. An app takes no prerelease, but one can be published: `x.y.z-alpha.n` as `alpha`, any other as `next`.
+
+**When a run stops,** choose "Re-run failed jobs". It goes on with the package of that run, does not publish twice, and sets the tag. If a newer kernel is out by now, leave
+the old run alone: it publishes nothing more, because that would make the older one `latest`. A version that is out cannot be replaced, so a bad one needs a higher one, see
+`docs/KERNEL.md`.
+
+## Setup, once
+
+1. On GitHub, Settings → Environments: make `npm-publish`. Under "Deployment branches and tags" choose "Selected branches and tags" and add the branch `main`, and no other rule: npm does not look at the branch, so
+   this keeps a changed `publish.yml` elsewhere from publishing. Leave required reviewers off, or every release waits for a click.
+2. On npmjs.com, `fishball-desktop-kernel` → Settings → Trusted publishing: add GitHub Actions with the owner of this repository, repository `fishball-desktop`, workflow `publish.yml` and environment
+   `npm-publish`, and allow `npm publish`. npm checks nothing when you save, and drops a new entry that has not published within 2 days: add it just before a new kernel.
