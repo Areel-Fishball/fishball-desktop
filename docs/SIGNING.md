@@ -31,10 +31,13 @@ Everyone can read the name on the certificate in the signature of the app. For a
 npm ci && npm run package:kernel && npm run package:mac
 npm run sign:mac                 # the first time macOS asks for the key: enter the Mac's password and choose Always Allow
 npm run smoke:app && npm run test:upgrade      # with windows, best in the virtual machine
-npm run notarize:mac             # sends about 140 MB to Apple, waits, and attaches the answer to the app
+npm run notarize:mac             # sends about 140 MB to Apple, waits, and attaches the answer to the app. Then it makes dist/mac-update
 npm run package:dmg              # puts that app into the .dmg for the download page, and signs it. No window opens
 npm run notarize:mac -- --dmg    # the same check by Apple for the .dmg
 ```
+
+**For the release there are three files:** the .dmg for people, and both files in `dist/mac-update` for the apps that are out: the same app as a .zip, and the list that leads to it. An app replaces itself only with one
+of the same team, so a change of the certificate's team ends that, and everyone needs the .dmg once more.
 
 Apple checks both, the app first: so the copy that a person drags out has the answer itself, and opens without a network even at the first time.
 
@@ -74,7 +77,7 @@ It cannot show whether macOS really lets Chromium's helpers load the app's frame
 In this order, as each one rests on the one before it. None of it can be seen without the certificate.
 
 **Shown so far**, by the first signature for release, of 1.5.0 on 2026-12-29: 1, 2 and 3. For 1 the app was started directly on the Mac that signed it, and its window worked; `smoke:app` has not run on a copy
-signed for release. macOS also accepts a copy there with the mark of a download, as "Notarized Developer ID". **Still open:** 4, 5, 6 and 7.
+signed for release. macOS also accepts a copy there with the mark of a download, as "Notarized Developer ID". **Still open:** 4 to 8.
 
 1. **Chromium's helpers start.** They get `allow-jit` and nothing else, so macOS lets them load the app's framework only when both have the owner's team. The trial could not show this. If
    it fails, the window stays empty or the app ends at once. `sign:mac` stops when a part of `Contents/Frameworks` has another team; then `smoke:app`.
@@ -84,7 +87,9 @@ signed for release. macOS also accepts a copy there with the mark of a download,
 4. **A downloaded copy opens on a clean Mac with Gatekeeper on**, downloads its kernel and runs it, with no question but "downloaded from the Internet": `check-download.sh`.
 5. **Without a network the same copy opens** and says so.
 6. **An update of the kernel** in that copy, and a plugin and an MCP server from npm.
-7. **What a session's command asks macOS for:** the microphone, the camera, control of another app. Expected: refused, and nothing ends.
+7. **The app replaces itself** with a newer one, see "The app itself" in `docs/KERNEL.md`. It needs two signed versions: install the older one in Applications, put the files of the newer one where it looks, and press
+   Download Update and then Restart to Apply Update. Afterwards `codesign --verify --deep --strict` accepts the app, and the About window has the new version.
+8. **What a session's command asks macOS for:** the microphone, the camera, control of another app. Expected: refused, and nothing ends.
 
 ## What the hardened runtime changes
 

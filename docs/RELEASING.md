@@ -32,10 +32,29 @@ The run stops before anything is out when the version is older than npm's `lates
 the old run alone: it publishes nothing more, because that would make the older one `latest`. A version that is out cannot be replaced, so a bad one needs a higher one, see
 `docs/KERNEL.md`.
 
+## The app
+
+Apps look for a newer app by themselves, see "The app itself" in `docs/KERNEL.md`. So the Release on GitHub needs more than the files that people download:
+
+1. The version is `version` in `apps/desktop/package.json`, which `sync:upstream` keeps equal to that of Fishball, and the tag is `v` with that version. The apps build the address from it.
+2. `release.yml` puts the files for Linux and Windows into its artifact `release`, each with its `app-*.json`. Add **all** of them to the Release.
+3. From the owner's Mac come the .dmg and the two files in `dist/mac-update`, the .zip and `app-darwin-arm64.json`, see `docs/SIGNING.md`.
+4. Upload the installers first and the `app-*.json` last, or publish the Release only when all are there. An app that looks in between finds no file, or one that it refuses.
+5. Mark it as the latest release. The apps look only there, and never at a prerelease.
+
+If a release has no new file for a system, add that system's `app-*.json` from the release before. It names its own version and leads to that release, so that older apps there still find it. Without it they are told
+nothing.
+
+Users of the app 1.5.0 or older have to download the new app by hand once, because theirs does not look. **Say so in the notes of 1.6.0**, for example:
+
+> Please download this version once by hand, also if you have Fishball Desktop already. From now on the app finds newer versions of itself.
+>
+> 已经装了 Fishball Desktop 的用户，这一次请手动下载安装。从这个版本起，应用会自己检查外壳的更新。
+
 ## The test release
 
 Every push to `staging` also starts `.github/workflows/staging.yml`. It builds a kernel with the `fishball-core` and the connector from those repositories' own test releases, installs and checks it as
-the app does, makes the installers for Linux and Windows, and replaces the files of the public prerelease `staging-build`: these three, and `staging.json` with their hashes. Nothing goes to npm, and no app
+the app does, makes the installers for Linux and Windows, and replaces the files of the public prerelease `staging-build`: these three, the two `app-*.json` by which apps find the newer app, and `staging.json` with their hashes. Nothing goes to npm, and no app
 takes it unless its user has switched on Developer Options. So a version is finished on `staging`, tried there by hand, and only then merged to `main`. Every Fishball repository has such a test release,
 made by the same `scripts/staging-release.mjs`.
 
@@ -47,11 +66,15 @@ made by the same `scripts/staging-release.mjs`.
 
 **The Mac app is not in it.** macOS opens an app from the internet only with the owner's signature and Apple's answer, and those are made on the owner's Mac. Without them the user would have to allow each build in
 System Settings > Privacy & Security. It is rarely needed: the Developer Options of the released app bring every change of Fishball, DSH and the plugins. Only when the app itself has changed (`apps/desktop`,
-Electron) build it there once, signed as for a release (`docs/SIGNING.md`), and add the file by hand, which later runs leave alone:
+Electron) build it there once, signed as for a release (`docs/SIGNING.md`), from the commit on `staging` and with the name of a test build: in a clone of its own do the first four steps at the head of
+`scripts/pack-staging.mjs`, then `npm run package:kernel`, then `node scripts/pack-staging.mjs app`, and go on with `package:mac`. Add the files by hand, which later runs leave alone. The list goes last:
 
 ```bash
-gh release upload staging-build Fishball-Desktop-<version>-mac-arm64.dmg --clobber
+gh release upload staging-build dist/Fishball-Desktop-<version>-mac-arm64.dmg dist/mac-update/Fishball-Desktop-mac-arm64.zip --clobber
+gh release upload staging-build dist/mac-update/app-darwin-arm64.json --clobber
 ```
+
+Apps on a Mac with Developer Options on then offer it. Without the .zip and the list they say nothing of it.
 
 ## Setup, once
 

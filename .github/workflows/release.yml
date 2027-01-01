@@ -89,6 +89,7 @@ jobs:
           mkdir release
           cp dist/*.deb release/
           if [ -d dist/signed-installer ]; then cp dist/signed-installer/*.exe release/; else cp dist/*-setup.exe release/; fi
+          node_modules/node/bin/node scripts/list-app.mjs release
           (cd release && sha256sum * | tee SHA256SUMS)
           # Two packages of the same files differ in their times. This says whether the files are the same.
           for folder in dist/fishball-desktop-*; do echo "CONTENTS $(basename "$folder") $(cd "$folder" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)"; done

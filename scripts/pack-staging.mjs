@@ -28,7 +28,7 @@ const KERNEL = 'fishball-desktop-kernel'
 const SELF = 'fishball-desktop'
 /** Which repository has which package in its test release. */
 const SOURCES = { 'dsh-fishball': CORE, 'dsh-agent-connector': CONNECTOR }
-/** The ends of the installers' names: as they are made, and in the release, where they never change. Only people take them. The Mac app is not among them, see docs/RELEASING.md. */
+/** The ends of the installers' names: as they are made, and in the release, where they never change. The Mac app is not among them, see docs/RELEASING.md. */
 const INSTALLERS = { 'fishball-desktop-linux': ['amd64.deb', 'amd64.deb'], 'fishball-desktop-windows': ['test-setup.exe', 'setup.exe'] }
 const APP = 'apps/desktop/package.json'
 const COMMITS = 'commits.json'
@@ -118,6 +118,7 @@ export function takeInstallers(from, out, version) {
 
 async function pack(folder, out) {
   const { kernelFile, packKernel } = await import('./lib/kernel.mjs')
+  const { listApps } = await import('./list-app.mjs')
   const pinned = readJson(join(ROOT, 'versions.json'))
   const { 'dsh-fishball': core, 'dsh-agent-connector': connector } = readJson(join(folder, COMMITS))
   const self = commitOf(ROOT)
@@ -137,7 +138,9 @@ async function pack(folder, out) {
     const file = `${KERNEL}-staging.tgz`
     packKernel(kernel, join(out, file))
     const installers = takeInstallers(join(ROOT, 'dist'), out, readJson(join(ROOT, APP)).version)
-    writeRelease(out, { version, commits, files: { [KERNEL]: file, ...installers } })
+    // How an app finds its newer version. Each is a file like the others.
+    const lists = Object.fromEntries(listApps(out).map((name) => [name, name]))
+    writeRelease(out, { version, commits, files: { [KERNEL]: file, ...installers, ...lists } })
     console.log(`${version}\n${join(out, file)}`)
   } finally { rmSync(scratch, { recursive: true, force: true }) }
 }

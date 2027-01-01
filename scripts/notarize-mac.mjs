@@ -2,16 +2,18 @@
  * Has Apple check the signed app, or the .dmg with it, and attaches the answer. Needs `npm run sign:mac` or `npm run package:dmg` first, and Apple's sign-in
  * for this in the keychain, see docs/SIGNING.md. This sends the app or the .dmg to Apple. It publishes nothing.
  *
- *   npm run notarize:mac                        the app, which then goes into the .dmg with its own answer: it opens without a network as well
+ *   npm run notarize:mac                        the app, which then goes into the .dmg with its own answer: it opens without a network as well.
+ *                                               Also the files with which older apps update themselves, in `dist/mac-update`
  *   npm run notarize:mac -- --dmg               the file for the download page
  *   npm run notarize:mac -- [--dmg] --id <submission>   goes on waiting for one that was sent before
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { APP_BUNDLE, downloadFile } from './lib/app.mjs'
+import { listApps } from './list-app.mjs'
 import { isRelease, notaryIssues, readSignature } from './lib/signing.mjs'
 
 const { values: { id: sentBefore, dmg } } = parseArgs({ options: { id: { type: 'string' }, dmg: { type: 'boolean', default: false } } })
@@ -62,4 +64,11 @@ if (dmg) {
   for await (const chunk of createReadStream(file)) hash.update(chunk)
   writeFileSync(`${file}.sha256`, `${hash.digest('hex')}  ${basename(file)}\n`)
   console.log(`${file}\nNext: scripts/check-download.sh with this file, on a clean Mac. Nothing is published.`)
-} else console.log("Apple's answer is attached to the app. Next: npm run package:dmg")
+} else {
+  // For the apps that are out: they take no .dmg. The name stays the same, so that a newer one on the same page takes its place.
+  const folder = join(dist, 'mac-update')
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder)
+  execFileSync('/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', file, join(folder, 'Fishball-Desktop-mac-arm64.zip')])
+  console.log(`Apple's answer is attached to the app. In ${folder}, for the release as well: the same app for those who have an older one, and ${listApps(folder).join()}\nNext: npm run package:dmg`)
+}
