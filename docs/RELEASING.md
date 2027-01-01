@@ -32,6 +32,16 @@ The run stops before anything is out when the version is older than npm's `lates
 the old run alone: it publishes nothing more, because that would make the older one `latest`. A version that is out cannot be replaced, so a bad one needs a higher one, see
 `docs/KERNEL.md`.
 
+## The test release
+
+Every push to `staging` also starts `.github/workflows/staging.yml`. It builds a kernel with the `fishball-core` and the connector from those repositories' own test releases, installs and checks it as
+the app does, and replaces the files of the prerelease `staging-build`: the kernel, and `staging.json` with its version and hash. Nothing goes to npm, and no installer is built. Every Fishball repository
+has such a test release, made by the same `scripts/staging-release.mjs`.
+
+- **Push in this order** when more than one has changed: `dsh-agent-connector`, `dsh-fishball`, this one, each once the run before it is green.
+- **Its version** is a prerelease such as `1.6.0-staging.<time>.<commit>-<connector's commit>`. It goes with every test `fishball-core` of its number.
+- The checkout of that run takes other versions than `package.json` says. To make one by hand, use a clone of its own; the steps are at the head of `scripts/pack-staging.mjs`.
+
 ## Setup, once
 
 1. On GitHub, Settings → Environments: make `npm-publish`. Under "Deployment branches and tags" choose "Selected branches and tags" and add the branch `main`, and no other rule: npm does not look at the branch, so
