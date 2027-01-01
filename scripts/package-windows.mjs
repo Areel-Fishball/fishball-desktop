@@ -8,7 +8,7 @@
  *   `-- --signed <dir>`   `dist/Fishball-Desktop-<version>-setup.exe` with the signed ones from that folder. It is to be signed as well.
  */
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, globSync, lstatSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { cpSync, existsSync, globSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { addShellFiles, APP_ID, appFolder, downloadFile, packageElectron, shellVersion } from './lib/app.mjs'
@@ -25,8 +25,11 @@ const program = `${APP_NAME}.exe`
 const uninstaller = 'Uninstall.exe'
 const file = parts ? join(ROOT, 'dist/unsigned-setup.exe') : downloadFile(`${test ? 'test-' : ''}setup.exe`)
 
-await packageElectron({ ...system, test, icon, appCopyright: 'Copyright 2026 Arrosin', win32metadata: { CompanyName: 'Arrosin', FileDescription: PRODUCT_NAME, ProductName: PRODUCT_NAME, InternalName: APP_NAME, OriginalFilename: program } })
+// Windows wants numbers only for a program's version.
+await packageElectron({ ...system, test, icon, appVersion: version.split('-')[0], appCopyright: 'Copyright 2026 Arrosin', win32metadata: { CompanyName: 'Arrosin', FileDescription: PRODUCT_NAME, ProductName: PRODUCT_NAME, InternalName: APP_NAME, OriginalFilename: program } })
 const built = appFolder(system.platform)
+const shell = join(built, 'resources/app/package.json')
+writeFileSync(shell, JSON.stringify({ ...JSON.parse(readFileSync(shell, 'utf8')), version }, null, 2) + '\n')
 addShellFiles(join(built, 'resources/app'), system)
 
 const files = globSync('**/*', { cwd: built }).map((path) => ({ path, info: lstatSync(join(built, path)) }))

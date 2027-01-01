@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import semver from 'semver'
 import { fetchCore, fetchKernel, installKernel } from '../../apps/desktop/src/installer.mjs'
-import { findRuntime, markVerified, setCurrent } from '../../apps/desktop/src/runtimes.mjs'
+import { findRuntime, folderOf, markVerified, setCurrent } from '../../apps/desktop/src/runtimes.mjs'
 import { CORE, KERNEL, NPM, pairId } from '../../apps/desktop/src/versions.mjs'
 import { ROOT } from './dsh.mjs'
 import { integrityOf, manifestIn } from './packages.mjs'
@@ -147,7 +147,7 @@ export async function installedKernel(version, { fresh = false, log = () => {} }
   const dist = { integrity: integrityOf(kernel.data) }
   const root = join(KERNELS, 'installed')
   const id = pairId(pinnedCore(), version)
-  const folder = join(root, id)
+  const folder = folderOf({ runtimes: root }, id)
   const mark = join(root, `${id}.integrity`)
   const made = `${dist.integrity} ${inRoot('package-lock.json').packages[`node_modules/${CORE}`].integrity}`
   if (!fresh && findRuntime({ runtimes: root }, id) && existsSync(mark) && readFileSync(mark, 'utf8') === made) return folder
@@ -265,7 +265,7 @@ export async function giveKernel(paths, version = pinnedKernel()) {
   const folder = await installedKernel(version)
   mkdirSync(paths.runtimes, { recursive: true })
   const id = pairId(pinnedCore(), version)
-  symlinkSync(folder, join(paths.runtimes, id))
+  symlinkSync(folder, folderOf(paths, id))
   setCurrent(paths, id)
 }
 export const pinnedKernel = () => inRoot('versions.json').kernel

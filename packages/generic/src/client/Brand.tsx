@@ -2,9 +2,11 @@ import { cloneElement, createElement, isValidElement, useSyncExternalStore } fro
 import type { ComponentType, FunctionComponent, ReactElement, ReactNode } from 'react'
 import type { StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarBrandMarkOwnerProps } from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import { Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { FISH } from '../fish.ts'
 import { PRODUCT, rebrand } from '../product.ts'
 import type { Observable } from './observable.ts'
+import type { TestVersion } from './test-version.ts'
 
 /** For the seats where nothing else puts a logo; DSH would show its whale. */
 export function BrandMark({ size }: SidebarBrandMarkOwnerProps) {
@@ -42,16 +44,24 @@ function rename(component: FunctionComponent<object>): ComponentType<object> {
   return wrapper
 }
 
+const never = () => () => {}
+const nothing = () => undefined
+/** Past the end of the logo, which fishball-core draws wider than its box. */
+const TAG = { marginLeft: 16 }
+
 /**
  * The sidebar name. fishball-core's logo has "Deepseek Harness" written into it, and also carries the button's
- * label, status and click. So it is rendered as it is with only that text changed, not replaced.
+ * label, status and click. So it is rendered as it is with only that text changed, not replaced. Beside it stands a tag while a test version runs: on the Mac
+ * the window shows no title.
  */
-export function createBrandName(entries: Observable<readonly StoredEntry[]>) {
+export function createBrandName(entries: Observable<readonly StoredEntry[]>, test?: { version: TestVersion, label: () => string }) {
   return function BrandName(props: object) {
     const all = useSyncExternalStore(entries.subscribe, entries.getSnapshot)
+    const state = useSyncExternalStore(test?.version.subscribe ?? never, test?.version.getSnapshot ?? nothing)
     const next = all.find((entry) => entry.component !== BrandName)
     // An entry with injected props needs DSH's renderer, so it cannot be rendered from here.
-    if (!next || next.inject || next.store || next.locale || !isPlainFunction(next.component)) return PRODUCT
-    return createElement(rename(next.component), props)
+    const name = !next || next.inject || next.store || next.locale || !isPlainFunction(next.component) ? PRODUCT : createElement(rename(next.component), props)
+    if (!test || !state?.isTest) return name
+    return <>{name}<span title={state.version} data-fishball-test-tag="" style={TAG}><Tag tone="warning">{test.label()}</Tag></span></>
   }
 }

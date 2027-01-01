@@ -5,17 +5,15 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { openLog } from './host.mjs'
 import { bareEnvironment, fileTrouble } from './platform.mjs'
-import { NPM } from './versions.mjs'
+import { buildsUrl } from './test-builds.mjs'
+import { wantsTest } from './test-version.mjs'
+import { NPM, onThisComputer } from './versions.mjs'
 
 const STOP_TIMEOUT_MS = 12_000
 /** What the update process may need from the user's environment: the way to the network, and nothing with a secret in it. */
 const PASSED_ON = ['HOME', 'XDG_DATA_HOME', 'TMPDIR', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy', 'NODE_EXTRA_CA_CERTS']
 
-/** Another registry is for tests only, so it must be on this computer. */
-export function registryUrl(override) {
-  const url = URL.parse(override ?? '')
-  return url?.protocol === 'http:' && ['127.0.0.1', '[::1]'].includes(url.hostname) ? `${url.origin}/` : NPM
-}
+export const registryUrl = (override) => onThisComputer(override) ?? NPM
 
 /**
  * The system's proxy for the update process, which cannot ask the system itself. One in the user's environment wins.
@@ -36,15 +34,17 @@ export function systemProxy(answer, env) {
  * @param {object} options
  * @param {{ resolveProxy: (url: string) => Promise<string> }} options.session Electron's, which knows the system's proxy
  * @param {string} [options.registry] another registry, for tests
+ * @param {string} [options.builds] another place for the test versions, for tests
  * @param {{ mode: 'update' | 'first' | 'again', active?: string, force?: boolean }} options.task see update-worker.mjs
  * @param {(status: any) => void} options.onStatus each message, and at the end the result
  * @returns {{ stop: () => Promise<void>, closed: Promise<any> }} `closed`: the result, or undefined when it was stopped
  */
-export function startWorker({ session, paths, appFolder, build, registry, task, onStatus }) {
+export function startWorker({ session, paths, appFolder, build, registry, builds = process.env.FISHBALL_TEST_BUILDS, task, onStatus }) {
   const url = registryUrl(registry)
+  const test = wantsTest(paths)
   let child
   let stopping = false
-  const closed = session.resolveProxy(url).catch(() => 'DIRECT').then(async (proxy) => {
+  const closed = session.resolveProxy(test ? buildsUrl(builds) : url).catch(() => 'DIRECT').then(async (proxy) => {
     if (stopping) return undefined
     mkdirSync(paths.root, { recursive: true, mode: 0o700 })
     const log = openLog(paths.updateLog)
@@ -55,7 +55,7 @@ export function startWorker({ session, paths, appFolder, build, registry, task, 
         ...bareEnvironment(), ...env, ...systemProxy(proxy, process.env), ELECTRON_RUN_AS_NODE: '1', NODE_USE_ENV_PROXY: '1',
         // For about 50,000 small files. Where a virus scanner looks at each one, four at a time take minutes.
         UV_THREADPOOL_SIZE: '32',
-        FISHBALL_UPDATE: JSON.stringify({ app: appFolder, registry: url, build, ...task }),
+        FISHBALL_UPDATE: JSON.stringify({ app: appFolder, registry: url, build, ...test && { builds: buildsUrl(builds) }, ...task }),
       },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,

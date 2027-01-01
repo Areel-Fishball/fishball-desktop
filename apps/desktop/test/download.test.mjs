@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -328,4 +329,70 @@ test('only what is for this computer is counted', () => {
   const mac = { platform: 'darwin', arch: 'arm64' }
   assert.ok(isWanted({}, mac) && isWanted({ os: ['darwin'], cpu: ['arm64'] }, mac) && isWanted({ os: ['!win32'] }, mac))
   assert.ok(!isWanted({ os: ['linux'] }, mac) && !isWanted({ cpu: ['x64'] }, mac) && !isWanted({ os: ['!darwin'] }, mac) && !isWanted({ inBundle: true }, mac))
+})
+
+/** One of the two repositories with a test build on GitHub, which answers with another address, as there. */
+async function github(t, builds) {
+  const files = {}
+  const asked = []
+  const server = createServer((request, response) => {
+    asked.push(request.url)
+    const [, moved, path] = /^(\/moved)?(.*)$/.exec(request.url)
+    response.writeHead(!files[path] ? 404 : moved ? 200 : 302, files[path] && !moved ? { location: `/moved${path}` } : {})
+    response.end(moved ? files[path] : '')
+  })
+  await new Promise((done) => server.listen(0, '127.0.0.1', done))
+  t.after(() => { server.closeAllConnections(); server.close() })
+  const put = ({ manifest, data }, entry, format = 1) => {
+    const at = `/${manifest.name === CORE ? 'dsh-fishball' : 'fishball-desktop'}/releases/download/staging-build/`
+    files[`${at}package.tgz`] = data
+    files[`${at}staging.json`] = JSON.stringify({ format, files: { [manifest.name]: { file: 'package.tgz', version: manifest.version, integrity: integrityOf(data), size: data.length, ...entry } } })
+  }
+  for (const build of builds) put(build)
+  return { url: `http://127.0.0.1:${server.address().port}/`, files, asked, put }
+}
+const T1 = { core: '2.0.0-staging.20270102093000.1a2b3c4-5d6e7f8', kernel: '2.0.0-staging.20270102100000.9f8e7d6-5d6e7f8' }
+const T2 = '2.0.0-staging.20270103093000.2b3c4d5-5d6e7f8'
+
+test('a test version comes from GitHub, by its hash, and never without the switch', async (t) => {
+  const { kernel, core, paths, run, registry } = await setUp(t, ({ kernel }) => ({ '1.0.0': kernel('1.0.0', { core: '^1.0.0' }) }))
+  const active = id('1.0.0')
+  const { url, put, asked, files } = await github(t, [core(T1.core), kernel(T1.kernel, { core: '^2.0.0' })])
+  assert.equal((await run()).version, active)
+  assert.equal((await run({ mode: 'update', active })).kind, 'current')
+  assert.deepEqual(asked, [])
+
+  const first = pairId(T1.core, T1.kernel)
+  const before = registry.asked
+  const result = await run({ mode: 'update', active, builds: url })
+  assert.deepEqual([result.kind, result.version], ['staged', first], result.log)
+  assert.equal(registry.asked, before, 'npm is not asked for versions')
+  assert.equal(findRuntime(paths, first).id, first)
+  assert.ok(readdirSync(paths.runtimes).every((name) => name.length <= 'current.json'.length), 'short names, for Windows')
+  assert.equal((await run({ mode: 'update', active: first, builds: url })).kind, 'current')
+
+  // Another build under the same address: the old file is not taken from what was kept.
+  put(core(T2))
+  assert.equal((await run({ mode: 'update', active: first, builds: url })).version, pairId(T2, T1.kernel))
+
+  // In the middle of a change the hash is not the file's. It is asked for again, and the version is not written off.
+  const next = core('2.0.0-staging.20270104093000.3c4d5e6-5d6e7f8')
+  put(next, { integrity: `sha512-${Buffer.alloc(64, 7).toString('base64')}` })
+  const waiting = run({ mode: 'update', active: first, builds: url, changesMs: 3_000 }, { onMessage: ({ kind }) => { if (kind === 'staging') setTimeout(put, 1_500, next) } })
+  assert.equal((await waiting).version, pairId(next.manifest.version, T1.kernel))
+
+  for (const name of Object.keys(files)) if (name.startsWith('/dsh-fishball')) delete files[name]
+  assert.equal((await run({ mode: 'update', active, builds: url })).kind, 'none', 'nothing was pushed there yet')
+  put(next, {}, 2)
+  assert.equal((await run({ mode: 'update', active, builds: url })).kind, 'none', 'a format that this app does not know')
+})
+
+test('a test version that needs a newer app is told apart from a broken one', async (t) => {
+  const { kernel, core, run, paths } = await setUp(t, ({ kernel }) => ({ '1.0.0': kernel('1.0.0') }))
+  const { url, put } = await github(t, [core(T1.core), kernel(T1.kernel, { needs: '2' })])
+  const active = id('1.0.0')
+  assert.equal((await run({ mode: 'update', active, builds: url })).kind, 'shell')
+  put(kernel('2.0.0-staging.20270103100000.aaaaaaa-5d6e7f8', { problems: ['it is broken'] }))
+  assert.equal((await run({ mode: 'update', active, builds: url })).kind, 'unfit')
+  assert.ok(Object.values(readFailed(paths, 'app')).every(({ reason }) => ['shell', 'unfit'].includes(reason)))
 })

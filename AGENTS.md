@@ -22,6 +22,7 @@ npm run test:upgrade  # the same; the first download and updates inside the app,
 node test/upgrade/next-fishball.mjs <package of an earlier kernel>  # an update from a real earlier kernel, and clicks on notifications; read its head first
 npm run test:local-dsh   # needs a build; the local DSH with a real DSH and a stand-in model, docs/LOCAL-DSH.md
 node test/platform/kernel-trial.mjs <unpacked Electron> <results>  # Linux and Windows: the shell downloads the kernel; needs package:kernel
+node test/platform/test-version-trial.mjs <results>  # Linux: the developer option in the packaged app; needs package:linux, package:kernel and a display
 npm run sync:upstream -- --check  # are the pins current? Without --check it raises them
 npm run dev        # builds and runs the profile in .dev/dsh
 npm run profile -- --dsh-home <dir>
@@ -49,6 +50,7 @@ Two checks run by hand:
   `scripts/package-windows.mjs` and `.github/workflows/release.yml`. SignPath signs what that workflow has built from this repository: `CODE_SIGNING_POLICY.md`.
 - `test/platform/installer-trial.mjs` installs, starts, updates and uninstalls the real thing. It uses the real system, so only on a computer that is thrown away.
 - `.github/workflows/publish.yml` publishes the kernel to npm, see `docs/RELEASING.md`. It builds no installer.
+- `.github/workflows/staging.yml` puts a test version of the kernel and the installers on GitHub at each push to `staging`.
 - `.github/workflows/windows-trial.yml` builds and tries both on GitHub's machines. It starts only by hand and must stay within GitHub's free minutes. GitHub's Windows is a
   Server, so Smart App Control and SmartScreen are not tested there.
 
@@ -76,7 +78,8 @@ Two checks run by hand:
 | The local DSH | `packages/local-dsh`, `kernel/local-dsh*`, `test/local-dsh` |
 | Built-in tools | `apps/desktop/{bin,bin-no-xcode}`, `apps/desktop/src/tools.mjs`, `kernel/{repair,package-manager}.mjs`, `scripts/lib/tools.mjs` |
 | The kernel package | `kernel`, `scripts/package-kernel.mjs`, `scripts/lib/kernel*.mjs` |
-| Its download and updates in the app | `apps/desktop/src/{boot,check,cover,installer,runtimes,setup,signatures,update-worker,updates,versions,worker}.mjs`, `test/upgrade` |
+| Its download and updates in the app | `apps/desktop/src/{boot,check,cover,installer,runtimes,setup,signatures,state,update-worker,updates,versions,worker}.mjs`, `test/upgrade` |
+| Test versions | `apps/desktop/src/{developer-options,test-builds,test-version}.mjs`, `packages/generic/src/client/{DeveloperOptions.tsx,test-version.ts}`, `scripts/{pack-staging,staging-release}.mjs`, `.github/workflows/staging.yml` |
 | Tests of everything together | `test`, with the shared home, host and browser setup in `test/browser/host.mjs` |
 | Frozen: agree before changing | `packages/contract`, `packages/local-agents/src/host/adapters/registry.ts` |
 

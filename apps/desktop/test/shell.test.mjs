@@ -309,6 +309,7 @@ test('the message that Fishball cannot run, and its buttons, are in the language
     assert.deepEqual(failureText(error, { logFile: '/x/host.log', free }).buttons, ['Quit', 'Quit and Show Log', 'Download Again'])
     const chinese = failureText(error, { logFile: '/x/host.log', free, isChinese: true })
     assert.deepEqual(chinese.buttons, ['退出', '退出并显示日志', '重新下载'])
+    assert.equal(failureText(error, { logFile: '/x/host.log', free, isTest: true }).buttons[3], 'Return to the Release', 'only a test version has a way back')
     assert.match(chinese.message, /鱼丸无法运行/)
     assert.match(chinese.detail, /日志[^]*host\.log/)
   }

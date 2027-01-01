@@ -5,14 +5,17 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { startKernel } from './boot.mjs'
 import { COVERED, createCover } from './cover.mjs'
+import { installDeveloperOptions } from './developer-options.mjs'
 import { failureText, startHost } from './host.mjs'
 import { askPage, createActivation, createLimit, isExternalLink, isFrameContent, isHostPage } from './navigation.mjs'
 import { installNotifications, NOTIFICATION_PRELOAD } from './notifications.mjs'
 import { appPaths, PRODUCT_NAME, PROFILE } from './paths.mjs'
 import { freeSpace } from './platform.mjs'
-import { chooseKernel, cleanUp, HOST, readJson } from './runtimes.mjs'
+import { chooseKernel, cleanUp, dataRuntime, HOST, nextRuntime, readJson } from './runtimes.mjs'
 import { createSetup, pageFor } from './setup.mjs'
+import { forgetWayBack, setWantsTest, wantsTest } from './test-version.mjs'
 import { createUpdates } from './updates.mjs'
+import { isTest as isTestVersion, nameOf } from './versions.mjs'
 
 const paths = appPaths()
 const appFolder = realpathSync(app.getAppPath())
@@ -143,8 +146,10 @@ nativeTheme.on('updated', () => {
 installNotifications({ electron: { app, ipcMain, Notification }, getOrigin: () => origin, getWindow: () => window, showWindow })
 
 const updates = createUpdates({
-  electron: { app, dialog, session, WebContentsView }, paths, appFolder, build, version: () => app.getVersion() + testLabel(), registry: process.env.FISHBALL_REGISTRY, getWindow: () => window,
+  electron: { app, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version: () => app.getVersion() + testLabel(), registry: process.env.FISHBALL_REGISTRY, getWindow: () => window,
+  onChange: () => tellPage(),
 })
+const tellPage = installDeveloperOptions({ electron: { ipcMain }, getOrigin: () => origin, getWindow: () => window, updates })
 
 app.on('web-contents-created', (_event, contents) => {
   const activation = createActivation()
@@ -206,11 +211,12 @@ async function reportFailure(error) {
   if (quitting) return
   const { response } = await dialog.showMessageBox({
     type: 'error',
-    ...failureText(error, { logFile: paths.hostLog, free: freeSpace(paths.root), isChinese: isChinese() }),
+    ...failureText(error, { logFile: paths.hostLog, free: freeSpace(paths.root), isChinese: isChinese(), isTest: isTestVersion(dataRuntime(paths)) }),
     defaultId: 0,
   })
   if (response === 1) shell.showItemInFolder(paths.hostLog)
   if (response === 2) return updates.again()
+  if (response === 3) return updates.release()
   app.quit()
 }
 
@@ -227,6 +233,7 @@ async function prepareKernel() {
   if (how === 'stopped') return
   rmSync(paths.againFile, { force: true })
   setup = undefined
+  if (how === 'kept' && wantsTest(paths) !== isTestVersion(nextRuntime(paths))) setWantsTest(paths, !wantsTest(paths))
   if (how === 'kept') uncover()
 }
 function uncover() { cover?.close(); cover = undefined }
@@ -275,7 +282,9 @@ async function start() {
     if (quitting) return
     await cover?.handOver(pageFor({ kind: 'done' }, { language: app.getLocale() }))
     cover = undefined
-    const cleaned = cleanUp(paths, kernel, build).catch((error) => console.error(`old versions were not removed: ${error.message}`))
+    // Whoever tries a test version should always see that, and which one.
+    if (isTestVersion(kernel.id)) window?.setTitle(`${PRODUCT_NAME} ${nameOf(kernel.id, isChinese())}`)
+    const cleaned = Promise.all([cleanUp(paths, kernel, build), forgetWayBack(paths, kernel.id)]).catch((error) => console.error(`old versions were not removed: ${error.message}`))
     await updates.begin(kernel, withoutPlugins, cleaned)
   } catch (error) {
     uncover()

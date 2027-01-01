@@ -11,6 +11,10 @@ export const askPage = (window, source, timeoutMs = 3_000) => Promise.race([
 /** Main frame: pages of the host only. */
 export const isHostPage = (url, origin) => origin !== undefined && parse(url)?.origin === origin && /^http:/.test(url)
 
+/** Whether a message comes from the host's page in the window itself, and not from a document shown inside it. */
+export const isOwnPage = ({ sender, senderFrame }, window, origin) => senderFrame !== null && sender === window?.webContents
+  && senderFrame === sender.mainFrame && isHostPage(senderFrame.url, origin)
+
 /**
  * Frames inside the page: DSH's document preview and side browser show documents and web pages there. They get no
  * more rights than in a browser. Other schemes (file:, custom app links) stay blocked.

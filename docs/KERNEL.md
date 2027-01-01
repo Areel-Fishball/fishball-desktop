@@ -82,6 +82,10 @@ or nothing. With `FISHBALL_WITHOUT_PLUGINS=1` the host leaves out the user's plu
 **The page.** It has an attribute on `<html>` whose name begins with `data-fishball` once Fishball is there, and `theme-color` is its background. The app adds `kernel/titlebar.css` to it. It finds
 `window.fishballDesktop` with `interface`, `notifyCard({ id, projectId, title, body })` and `onNotificationClick(listener)`.
 
+**Test versions.** `window.fishballDesktop.testVersion`, in an app from 1.6.0 on, has `state(action?)` and `onChange(listener)`. The state says whether the user wants test versions (`isOn`), whether one runs
+(`isTest`), what runs (`version`) and what the switch has led to (`text`, `canRestart`, `canGetApp`). The actions are `on`, `off`, `restart` and `app`, which opens the page with newer apps. `fishball-generic` shows it
+in Settings > General. See "Test versions" below.
+
 **The guide.** After a download the app's own page still lies over Fishball's, which is loaded with `#cover=1`. A kernel with a first-run guide sets `data-fishball-guide="cover"` on `<html>` and waits. The app
 always sends the window event `fishball:uncover` when it takes its page away, with `detail: { x, y, size }`, the middle and the width of its mark in CSS pixels, or `null` when it does
 not know them. The guide draws its fish there, or in the middle of the window. If nobody has read `#cover=1` by then, the app takes it out of the address. The kernel does not rely on
@@ -127,13 +131,40 @@ the host says that it works. If the host ends before that, or is not up within 1
 - **If that fails too**, Fishball stays closed. The message offers to quit, to show the log and to download Fishball again, and nothing happens by itself.
 - **Long after an update** a start that fails is not repeated. "Download Again" counts as an update.
 
-**No way back to an older kernel.** Once a new kernel was started, no older one gets the data: DSH 0.3 cannot read the list of conversations that 0.4 has written, and Fishball then opens without them. The app
+**No way back to an older kernel.** Test versions have one, see below. Otherwise, once a new kernel was started, no older one gets the data: DSH 0.3 cannot read the list of conversations that 0.4 has written, and Fishball then opens without them. The app
 keeps no copy of the data either. A download that fails or does not pass its checks changes nothing: the kernel that is there goes on.
 
 So a kernel that cannot be opened by anyone needs a **higher** version on npm, of the kernel or of `fishball-core`, whichever is at fault. "Download Again" then takes that one. Deprecating it alone does not help who already has it: the app takes no kernel older than the data.
 
 Only the kernel that runs stays on the disk. If `current.json` is lost, the newest checked kernel on the disk starts, also without a network. A new app forgets which kernels did not pass their checks
 (`build` in its `package.json`).
+
+## Test versions
+
+With **Developer Options** on, in Settings > General and in the app's menu, the app takes `fishball-core` and the kernel from the prerelease `staging-build` of their repositories on GitHub in place of npm. DSH and the
+connector for the local DSH come with the kernel, as always. It is off for everyone who has not switched it on, and then nothing asks GitHub. The menu has the switch too because a kernel from before 1.6.0 does not show it, and
+a broken one cannot.
+
+Like an update, the other version is downloaded and checked while the user goes on working, and used from the next start on. `test-builds.mjs` reads `staging.json` of both repositories, and each file must have the SHA-512 hash
+that stands there. Everything in the kernel's list still comes from npm. There is only ever one test version, and another one than the one that runs is the update, as a change can also be taken back. A test version is
+`<number>-staging.<time>.<commits>`; where the two sides say what goes together, it counts as the release of its number.
+
+**The data.** A test version goes on with the user's data. Going back is the difficult part, and the numbers in the files do not help: Fishball 1.6 writes new things into a Task Board that still calls itself version 2, and
+DSH's stores take a record with a higher number for one that is not there. So the versions decide (`test-version.mjs`):
+
+| The user goes | What happens to the data |
+|---|---|
+| to a test version | The app first copies the whole DSH home to `data-copies/before-<time>`. On a Mac this takes no space until something changes. The same before a test version with a higher number than the last one |
+| back to a release that came out meanwhile, with at least the test version's number | It goes on. The copy is removed once the release runs |
+| back to the release from before, or to one with a lower number | The copy takes its place again, and what the test version had moves to `data-copies/test-<time>`. The app says so, with the day and the time, before the user restarts |
+| to a test version once more | The app asks which data to use, if there is some from a test version. The other one is kept |
+
+Only the user removes a `test-` copy. Nothing outside the DSH home is copied, such as the project folders that sessions work in. A change of homes that is cut short is finished by the next start.
+
+**A test version that does not start** is treated as any update: once more without the user's plugins, then Fishball stays closed. The message has one more button, which switches the option off and downloads the
+release. So has the download page.
+
+**One that needs a newer app** says so, with a button to the page of the app's own test version, see [RELEASING.md](RELEASING.md).
 
 **What a newer DSH or Fishball changes in the data** (read from DSH 0.3.0-rc.5 and fishball-core 1.3.1; for 1.4.0 only the Task Board was read again):
 
