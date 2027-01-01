@@ -8,7 +8,7 @@ import { ROOT } from './lib/dsh.mjs'
 import { trialKernels, writePackages } from './lib/kernel-registry.mjs'
 
 const [system, earlier] = process.argv.slice(2)
-const installer = { linux: downloadFile('amd64.deb'), windows: downloadFile('test-setup.exe'), mac: APP_BUNDLE }[system]
+const installer = { linux: downloadFile('amd64.deb'), windows: downloadFile('setup.exe'), mac: APP_BUNDLE }[system]
 if (!installer || !existsSync(installer)) throw new Error('usage: bundle-installer-trial.mjs linux|windows|mac [package of an earlier kernel], after `npm run package:linux`, `package:windows` or `package:mac`')
 const target = join(ROOT, `dist/trial-${system}`)
 rmSync(target, { recursive: true, force: true })

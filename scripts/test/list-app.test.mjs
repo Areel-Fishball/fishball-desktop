@@ -16,7 +16,7 @@ const folderWith = (t, ...names) => {
 }
 
 test('each system whose file is there gets a list, and a release and a test build have their own addresses', (t) => {
-  const names = { darwin: 'Fishball-Desktop-mac-arm64.zip', win32: 'Fishball-Desktop-1.6.0-test-setup.exe', linux: 'Fishball-Desktop-1.6.0-amd64.deb' }
+  const names = { darwin: 'Fishball-Desktop-mac-arm64.zip', win32: 'Fishball-Desktop-1.6.0-setup.exe', linux: 'Fishball-Desktop-1.6.0-amd64.deb' }
   const folder = folderWith(t, ...Object.values(names), 'Fishball-Desktop-1.6.0-mac-arm64.dmg', 'SHA256SUMS')
   assert.deepEqual(listApps(folder, '1.6.0', build), ['app-darwin-arm64.json', 'app-win32-x64.json', 'app-linux-x64.json'])
   const list = (name) => JSON.parse(readFileSync(join(folder, name), 'utf8'))

@@ -1,6 +1,6 @@
 # Code signing policy
 
-**State:** the versions for Windows are not signed yet. They are marked as test versions. We mean to apply to SignPath Foundation; once it accepts the project,
+**State:** the versions for Windows are not signed yet. We mean to apply to SignPath Foundation; once it accepts the project,
 this applies:
 
 > Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).

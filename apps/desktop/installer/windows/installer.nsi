@@ -1,5 +1,5 @@
 ; The installer for Windows: for the user who runs it, without administrator rights. Made by scripts/package-windows.mjs, which
-; defines NAME (what people see), PROGRAM (for folders, the program and the registry), VERSION, NUMBERS, APP_ID, APP (the app's folder), ICON, SIZE (in kB), OUT, and TEST for one that is not signed.
+; defines NAME (what people see), PROGRAM (for folders, the program and the registry), VERSION, NUMBERS, APP_ID, APP (the app's folder), ICON, SIZE (in kB), OUT, and TEST for a build of the branch `staging`.
 ; NSIS makes the uninstaller by itself. To have it signed, KEEP_UNINSTALLER takes a copy of it, and UNINSTALLER brings the signed one back.
 Unicode true
 ManifestDPIAware true

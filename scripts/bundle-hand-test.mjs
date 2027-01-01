@@ -11,7 +11,7 @@ const target = join(ROOT, 'dist/fishball-windows-test')
 const inner = join(target, 'files/kernel')
 rmSync(target, { recursive: true, force: true })
 mkdirSync(inner, { recursive: true })
-copyFileSync(downloadFile('test-setup.exe'), join(target, '1-setup.exe'))
+copyFileSync(downloadFile('setup.exe'), join(target, '1-setup.exe'))
 writePackages(inner, packedPair())
 await build({ entryPoints: [join(ROOT, 'test/platform/hand-test.mjs')], outfile: join(inner, 'hand-test.mjs'), bundle: true, platform: 'node', target: 'node24', format: 'esm', logLevel: 'warning',
   banner: { js: `import { createRequire as fishballRequire } from 'node:module'; const require = fishballRequire(import.meta.url);` } })
@@ -19,8 +19,8 @@ const lines = (...all) => all.join('\r\n') + '\r\n'
 writeFileSync(join(target, '2-start.cmd'), lines('@echo off', 'chcp 65001 >nul', 'setlocal', 'set ELECTRON_RUN_AS_NODE=1',
   '"%LOCALAPPDATA%\\Programs\\fishball-desktop\\fishball-desktop.exe" "%~dp0files\\kernel\\hand-test.mjs"'))
 writeFileSync(join(target, '步骤.txt'), '\ufeff' + lines(
-  '在 Windows 11 上试 Fishball Desktop 测试版。请先把整个压缩包解压，不要直接在压缩包里打开。', '',
-  '0. 以前装过旧的测试版（名字是 fishball-desktop）的话，先在 设置 > 应用 > 安装的应用 里把它卸载。对话和设置会留着。没装过就跳过。',
+  '在 Windows 11 上试 Fishball Desktop。请先把整个压缩包解压，不要直接在压缩包里打开。', '',
+  '0. 以前装过旧版本（名字是 fishball-desktop）的话，先在 设置 > 应用 > 安装的应用 里把它卸载。对话和设置会留着。没装过就跳过。',
   '1. 双击 1-setup.exe。出现“Windows 已保护你的电脑”就点“更多信息”，再点“仍要运行”。装完时去掉“运行”的勾，再点完成。',
   '   如果没有“仍要运行”，直接被拦下，就停在这里，记下窗口上的字。',
   '2. 双击 2-start.cmd。会出现一个黑色小窗口和 Fishball Desktop 的窗口。第一次要下载约 200 MB。',

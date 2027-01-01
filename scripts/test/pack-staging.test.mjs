@@ -77,7 +77,7 @@ test('the installers of this app version get names that never change, and one th
   const out = join(from, 'out')
   mkdirSync(out)
   const version = '1.6.0-staging.20270102093000.1a2b3c4'
-  for (const name of [`${version}-amd64.deb`, `${version}-test-setup.exe`, '1.6.0-amd64.deb']) writeFileSync(join(from, `Fishball-Desktop-${name}`), name)
+  for (const name of [`${version}-amd64.deb`, `${version}-setup.exe`, '1.6.0-amd64.deb']) writeFileSync(join(from, `Fishball-Desktop-${name}`), name)
   const files = { 'fishball-desktop-linux': 'fishball-desktop-staging-amd64.deb', 'fishball-desktop-windows': 'fishball-desktop-staging-setup.exe' }
   assert.deepEqual(takeInstallers(from, out, version), files)
   assert.deepEqual(readdirSync(out).sort(), Object.values(files).sort())

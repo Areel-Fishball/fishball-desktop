@@ -45,7 +45,7 @@ One check runs by hand:
 - `npm run package:linux` makes the .deb (needs `dpkg-deb`), `npm run package:windows` the installer for Windows (needs `makensis`, also on Linux). Both need no kernel.
 - What differs between systems is in `apps/desktop/src/platform.mjs`, the process list in `processes.mjs`, the tools' folders in `tools.mjs`, and the installers in
   `apps/desktop/installer`.
-- An installer for Windows that is not signed calls itself a test version, and so do the window's title and the version of its app. A signed one is made in two steps, see
+- The installer for Windows is not signed yet. A build of the branch `staging` says in its title that it is a test version, and so does its app. A signed installer is made in two steps, see
   `scripts/package-windows.mjs` and `.github/workflows/release.yml`. SignPath signs what that workflow has built from this repository: `CODE_SIGNING_POLICY.md`.
 - `test/platform/installer-trial.mjs` installs, starts, updates and uninstalls the real thing. It uses the real system, so only on a computer that is thrown away.
 - `.github/workflows/publish.yml` publishes the kernel to npm, see `docs/RELEASING.md`. It builds no installer.

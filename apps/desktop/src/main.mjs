@@ -15,15 +15,16 @@ import { chooseKernel, cleanUp, dataRuntime, HOST, nextRuntime, readJson } from 
 import { createSetup, pageFor } from './setup.mjs'
 import { forgetWayBack, setWantsTest, wantsTest } from './test-version.mjs'
 import { createUpdates } from './updates.mjs'
-import { isTest as isTestVersion, nameOf } from './versions.mjs'
+import { isTest, isTestVersion, nameOf, nameOfApp } from './versions.mjs'
 
 const paths = appPaths()
 const appFolder = realpathSync(app.getAppPath())
-const { build = 'dev', test: isTest = false } = readJson(join(appFolder, 'package.json'))
+const { build = 'dev' } = readJson(join(appFolder, 'package.json'))
 const isMac = process.platform === 'darwin'
 const isChinese = () => /^zh\b/i.test(app.getLocale())
-/** Set by the build for a system whose installer is not signed yet. */
-const testLabel = () => (isTest ? (isChinese() ? ' 测试版' : ' (test version)') : '')
+/** What people read. A build of the branch `staging` always says what it is. */
+const ownVersion = () => nameOfApp(app.getVersion(), isChinese())
+const windowTitle = () => (isTestVersion(app.getVersion()) ? `${PRODUCT_NAME} ${ownVersion()}` : PRODUCT_NAME)
 
 // Before anything else: the single-instance lock is kept in userData.
 app.setName(PRODUCT_NAME)
@@ -98,7 +99,7 @@ function showWindow() {
     return
   }
   window = new BrowserWindow({
-    title: PRODUCT_NAME + testLabel(),
+    title: windowTitle(),
     width: 1280,
     height: 840,
     minWidth: 720,
@@ -146,7 +147,7 @@ nativeTheme.on('updated', () => {
 installNotifications({ electron: { app, ipcMain, Notification }, getOrigin: () => origin, getWindow: () => window, showWindow })
 
 const updates = createUpdates({
-  electron: { app, autoUpdater, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version: () => app.getVersion() + testLabel(), registry: process.env.FISHBALL_REGISTRY, getWindow: () => window,
+  electron: { app, autoUpdater, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version: ownVersion, registry: process.env.FISHBALL_REGISTRY, getWindow: () => window,
   onChange: () => tellPage(),
 })
 const tellPage = installDeveloperOptions({ electron: { ipcMain }, getOrigin: () => origin, getWindow: () => window, updates })
@@ -211,7 +212,7 @@ async function reportFailure(error) {
   if (quitting) return
   const { response } = await dialog.showMessageBox({
     type: 'error',
-    ...failureText(error, { logFile: paths.hostLog, free: freeSpace(paths.root), isChinese: isChinese(), isTest: isTestVersion(dataRuntime(paths)) }),
+    ...failureText(error, { logFile: paths.hostLog, free: freeSpace(paths.root), isChinese: isChinese(), isTest: isTest(dataRuntime(paths)) }),
     defaultId: 0,
   })
   if (response === 1) shell.showItemInFolder(paths.hostLog)
@@ -233,7 +234,7 @@ async function prepareKernel() {
   if (how === 'stopped') return
   rmSync(paths.againFile, { force: true })
   setup = undefined
-  if (how === 'kept' && wantsTest(paths) !== isTestVersion(nextRuntime(paths))) setWantsTest(paths, !wantsTest(paths))
+  if (how === 'kept' && wantsTest(paths) !== isTest(nextRuntime(paths))) setWantsTest(paths, !wantsTest(paths))
   if (how === 'kept') uncover()
 }
 function uncover() { cover?.close(); cover = undefined }
@@ -247,7 +248,7 @@ async function start() {
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => (
     PERMISSIONS.has(permission) && isHostPage(requestingOrigin, origin)
   ))
-  app.setAboutPanelOptions({ applicationName: PRODUCT_NAME, applicationVersion: app.getVersion() + testLabel(), copyright: 'Copyright 2026 Arrosin', ...!isMac && { iconPath: join(appFolder, 'icon.png') } })
+  app.setAboutPanelOptions({ applicationName: PRODUCT_NAME, applicationVersion: ownVersion(), copyright: 'Copyright 2026 Arrosin', ...!isMac && { iconPath: join(appFolder, 'icon.png') } })
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...isMac ? [
       { role: 'appMenu', submenu: [
@@ -283,7 +284,7 @@ async function start() {
     await cover?.handOver(pageFor({ kind: 'done' }, { language: app.getLocale() }))
     cover = undefined
     // Whoever tries a test version should always see that, and which one.
-    if (isTestVersion(kernel.id)) window?.setTitle(`${PRODUCT_NAME} ${nameOf(kernel.id, isChinese())}`)
+    if (isTest(kernel.id)) window?.setTitle(`${PRODUCT_NAME} ${nameOf(kernel.id, isChinese())}`)
     const cleaned = Promise.all([cleanUp(paths, kernel, build), forgetWayBack(paths, kernel.id)]).catch((error) => console.error(`old versions were not removed: ${error.message}`))
     await updates.begin(kernel, withoutPlugins, cleaned)
   } catch (error) {

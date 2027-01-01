@@ -35,15 +35,14 @@ export function buildId(platform) {
 
 /**
  * Electron with the shell's own code in it, in `dist`. What `addShellFiles` brings is still missing.
- * With `test` the app calls itself a test version, as one must that Windows does not know the publisher of.
  */
-export async function packageElectron({ test = false, ...options }) {
+export async function packageElectron(options) {
   const staging = mkdtempSync(join(tmpdir(), 'fishball-package-'))
   try {
     cpSync(join(ROOT, 'apps/desktop/src'), join(staging, 'src'), { recursive: true })
     cpSync(join(ROOT, 'LICENSE'), join(staging, 'LICENSE'))
     const { name, productName, desktopName, version, type, main } = readJson('apps/desktop/package.json')
-    writeFileSync(join(staging, 'package.json'), JSON.stringify({ name, productName, desktopName, version, type, main, build: buildId(options.platform), ...test && { test } }, null, 2) + '\n')
+    writeFileSync(join(staging, 'package.json'), JSON.stringify({ name, productName, desktopName, version, type, main, build: buildId(options.platform) }, null, 2) + '\n')
     await packager({
       dir: staging,
       // The Mac's app has the name that people see. Elsewhere this is a folder and a program.

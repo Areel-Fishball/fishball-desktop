@@ -28,8 +28,8 @@ const KERNEL = 'fishball-desktop-kernel'
 const SELF = 'fishball-desktop'
 /** Which repository has which package in its test release. */
 const SOURCES = { 'dsh-fishball': CORE, 'dsh-agent-connector': CONNECTOR }
-/** The ends of the installers' names: as they are made, and in the release, where they never change. The Mac app is not among them, see docs/RELEASING.md. */
-const INSTALLERS = { 'fishball-desktop-linux': ['amd64.deb', 'amd64.deb'], 'fishball-desktop-windows': ['test-setup.exe', 'setup.exe'] }
+/** The ends of the installers' names. In the test release the rest of a name never changes. The Mac app is not among them, see docs/RELEASING.md. */
+const INSTALLERS = { 'fishball-desktop-linux': 'amd64.deb', 'fishball-desktop-windows': 'setup.exe' }
 const APP = 'apps/desktop/package.json'
 const COMMITS = 'commits.json'
 const LOCK = 'package-lock.json'
@@ -109,9 +109,9 @@ function nameApp() {
 
 /** Copies the installers of this app version. @returns {Record<string, string>} their new names */
 export function takeInstallers(from, out, version) {
-  return Object.fromEntries(Object.entries(INSTALLERS).map(([name, [made, end]]) => {
+  return Object.fromEntries(Object.entries(INSTALLERS).map(([name, end]) => {
     const file = `${SELF}-${RELEASE.label}-${end}`
-    copyFileSync(join(from, `Fishball-Desktop-${version}-${made}`), join(out, file))
+    copyFileSync(join(from, `Fishball-Desktop-${version}-${end}`), join(out, file))
     return [name, file]
   }))
 }

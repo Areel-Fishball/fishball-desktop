@@ -11,17 +11,15 @@ From this repository's [Releases](../../releases) page.
 
 | System | File | State |
 |---|---|---|
-| Windows 10 and 11, 64-bit | `Fishball-Desktop-<version>-test-setup.exe` | Test version, not signed |
+| Windows 10 and 11, 64-bit | `Fishball-Desktop-<version>-setup.exe` | Not signed |
 | Ubuntu 24.04 and similar, 64-bit | `Fishball-Desktop-<version>-amd64.deb` | |
 | Mac with Apple silicon | `Fishball-Desktop-<version>-mac-arm64.dmg` | Signed, checked by Apple |
-
-**What has been tested:** people have used this app only on macOS. The versions for Windows and Linux have passed automated tests only.
 
 The first start downloads Fishball itself from npm, about 200 MB, and takes some minutes. It needs about 1.4 GB of free space. After that the app opens without a network.
 
 From version 1.6.0 on the app finds newer versions of Fishball and of itself. If you have an older one, download the app once more by hand.
 
-### Windows warns about the test version
+### Windows warns about the installer
 
 It is not signed yet, so Windows does not know who made it. Download it only from this repository. Then:
 
