@@ -453,7 +453,7 @@ test('the download page says what is going on, and what can be done', () => {
   assert.deepEqual(show({ kind: 'folder', folder: '/x' }), ['数据文件夹用不了', '没法写入 /x，请检查它的权限再试', undefined, 'retry'])
   assert.equal(show({ kind: 'space' })[1], '请腾出一些空间再试', 'it became full on the way')
   for (const kind of ['unfit', 'package']) assert.deepEqual(show({ kind, version: '1.5.0' }), ['当前版本错误', 'Fishball 1.5.0 没通过检查', undefined, 'log retry'])
-  assert.deepEqual(show({ kind: 'shell' }).at(-1), 'quit')
+  assert.deepEqual(show({ kind: 'shell' }).at(-1), 'quit app')
   // While test versions are on, there is always the way back to the release.
   for (const kind of ['error', 'offline', 'none', 'unfit', 'space', 'folder']) assert.match(show({ kind, test: true, version: '1.5.0' }).at(-1), /release/, kind)
   assert.equal(show({ kind: 'error', test: true })[1], '暂时无法连接 GitHub')

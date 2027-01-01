@@ -41,6 +41,8 @@ export function appPaths(env = process.env, exists = existsSync, platform = proc
     /** The user wants the kernel downloaded again at the next start. */
     againFile: join(root, 'runtimes', 'again'),
     failedFile: join(root, 'runtimes', 'failed.json'),
+    /** A newer app, until it is installed. See app-update.mjs. */
+    appDownloads: join(root, 'app-update'),
     // See test-version.mjs.
     testFile: join(root, 'test-version.json'),
     copies: join(root, 'data-copies'),

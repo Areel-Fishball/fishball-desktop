@@ -83,8 +83,8 @@ or nothing. With `FISHBALL_WITHOUT_PLUGINS=1` the host leaves out the user's plu
 `window.fishballDesktop` with `interface`, `notifyCard({ id, projectId, title, body })` and `onNotificationClick(listener)`.
 
 **Test versions.** `window.fishballDesktop.testVersion`, in an app from 1.6.0 on, has `state(action?)` and `onChange(listener)`. The state says whether the user wants test versions (`isOn`), whether one runs
-(`isTest`), what runs (`version`) and what the switch has led to (`text`, `canRestart`, `canGetApp`). The actions are `on`, `off`, `restart` and `app`, which opens the page with newer apps. `fishball-generic` shows it
-in Settings > General. See "Test versions" below.
+(`isTest`), which Fishball and DSH run (`version`) and what the last search for newer ones has led to (`text`), the same for the app itself (`app`, with `version` and `text`), and what the user can do now, if
+anything (`step`, with `action` and `label`). The actions are `on`, `off` and that of the step. `fishball-generic` shows it in Settings > General. See "Test versions" and "The app itself" below.
 
 **The guide.** After a download the app's own page still lies over Fishball's, which is loaded with `#cover=1`. A kernel with a first-run guide sets `data-fishball-guide="cover"` on `<html>` and waits. The app
 always sends the window event `fishball:uncover` when it takes its page away, with `detail: { x, y, size }`, the middle and the width of its mark in CSS pixels, or `null` when it does
@@ -109,7 +109,7 @@ the event: once the page has drawn frames for five seconds, it is not covered an
 | No network | The page says so and goes on by itself once there is one |
 | npm cannot be reached | "Try Again" |
 | The newest two do not pass their check | The same kernel with the core before it is tried, then the kernel before it, but never one older than what last wrote the user's data. If that fails too, the page offers the log and "Try Again" |
-| The newest kernel needs a newer app | An older one that fits is taken. If there is none, the page says to download the app again |
+| The newest kernel needs a newer app | An older one that fits is taken. If there is none, the page says so and opens the download page |
 
 **No mirror.** Where npm cannot be reached, as from some networks in China, the app cannot be used yet. A mirror would be safe if it passed on npm's signatures, which cover name, version and
 hash of a package: the app could check them with npm's public key. Whether registry.npmmirror.com does that is not known, so there is no button for it.
@@ -139,10 +139,38 @@ So a kernel that cannot be opened by anyone needs a **higher** version on npm, o
 Only the kernel that runs stays on the disk. If `current.json` is lost, the newest checked kernel on the disk starts, also without a network. A new app forgets which kernels did not pass their checks
 (`build` in its `package.json`).
 
+Only the shell looks for updates. Nothing in a kernel looks for a newer version of itself: `fishball-core` and the connector have no such search, and DSH's Plugins page asks npm only about
+plugins that the user has added. Keep it so.
+
+## The app itself
+
+A kernel never brings a new shell. So at the same times as above `app-update.mjs` also looks whether there is a newer app. It reads one small file on the page of the latest release,
+`app-<system>-<processor>.json`, and with test versions on also that of the prerelease `staging-build`. It has the version, and the name, size and SHA-512 of the installer. `scripts/list-app.mjs` makes it, see
+[RELEASING.md](RELEASING.md). These are ordinary downloads and no calls of GitHub's API, whose limit is soon reached where many share an address.
+
+- **What counts:** a higher number. Of a test build also that the app in it is another one (`build`), as most pushes change only what the kernel brings. A release without the file of this system is no news there.
+- **What the user does:** **Download Update** in the notice, the menu or the settings, and when it is there, **Restart to Apply Update**. They are two steps because the app ends with the second, and a
+  download takes minutes. Nothing is downloaded before the first. A notice that is put off comes again after a week, and the menu always tells.
+- **One notice for both.** With a newer Fishball that is ready and a newer app there is one notice that names both, and the restart after the app's update uses both. A kernel that needs a newer app leads to that
+  update, and to the download page where there is none.
+- **Trouble** with the network or GitHub is silent, and named when the user has asked.
+
+| System | How it is installed | What is checked |
+|---|---|---|
+| macOS | Electron's own updater (Squirrel.Mac) takes a .zip with the same signed app, replaces the app and starts it. It reads the same file, for its `url`. A .dmg would need a copy by hand | The updater takes only an app whose signature meets the requirement of the one that runs: the same name and the same team. That covers every byte, so the SHA-512 is not looked at again |
+| Windows | The setup is opened, as if the user had downloaded it. It asks the app to quit, replaces it and offers to start it | SHA-512, after the download and again before it is opened |
+| Linux | `pkexec apt-get install` with the .deb. The system asks for the password | The same |
+
+Where the app is not in the place that its installer uses (`/opt`, `%LOCALAPPDATA%\Programs`), or there is no `pkexec`, the button is **Open Download Page**. So it is after a download or an installation that failed, and
+for a Mac app without the owner's signature. Electron's updater for Windows would need another kind of installer, and there is none for Linux; `electron-updater` would be one more
+package with its own ones, its own files beside each release and its own way to pack, for what are a few lines here.
+
+Who can write to this repository's releases can give everyone with Linux or Windows another app, as with a kernel. On a Mac it needs the owner's certificate as well.
+
 ## Test versions
 
 With **Developer Options** on, in Settings > General and in the app's menu, the app takes `fishball-core` and the kernel from the prerelease `staging-build` of their repositories on GitHub in place of npm. DSH and the
-connector for the local DSH come with the kernel, as always. It is off for everyone who has not switched it on, and then nothing asks GitHub. The menu has the switch too because a kernel from before 1.6.0 does not show it, and
+connector for the local DSH come with the kernel, as always. It is off for everyone who has not switched it on, and then GitHub is only asked for a newer app. The menu has the switch too because a kernel from before 1.6.0 does not show it, and
 a broken one cannot.
 
 Like an update, the other version is downloaded and checked while the user goes on working, and used from the next start on. `test-builds.mjs` reads `staging.json` of both repositories, and each file must have the SHA-512 hash
@@ -164,7 +192,7 @@ Only the user removes a `test-` copy. Nothing outside the DSH home is copied, su
 **A test version that does not start** is treated as any update: once more without the user's plugins, then Fishball stays closed. The message has one more button, which switches the option off and downloads the
 release. So has the download page.
 
-**One that needs a newer app** says so, with a button to the page of the app's own test version, see [RELEASING.md](RELEASING.md).
+**One that needs a newer app** leads to the app's own test version, see "The app itself".
 
 **What a newer DSH or Fishball changes in the data** (read from DSH 0.3.0-rc.5 and fishball-core 1.3.1; for 1.4.0 only the Task Board was read again):
 

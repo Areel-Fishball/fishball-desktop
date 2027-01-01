@@ -23,6 +23,7 @@ node test/upgrade/next-fishball.mjs <package of an earlier kernel>  # an update 
 npm run test:local-dsh   # needs a build; the local DSH with a real DSH and a stand-in model, docs/LOCAL-DSH.md
 node test/platform/kernel-trial.mjs <unpacked Electron> <results>  # Linux and Windows: the shell downloads the kernel; needs package:kernel
 node test/platform/test-version-trial.mjs <results>  # Linux: the developer option in the packaged app; needs package:linux, package:kernel and a display
+node test/platform/app-update-trial.mjs <results>  # Linux, as root on a computer that is thrown away: the app installs a newer app; needs the same
 npm run sync:upstream -- --check  # are the pins current? Without --check it raises them
 npm run dev        # builds and runs the profile in .dev/dsh
 npm run profile -- --dsh-home <dir>
@@ -74,6 +75,7 @@ One check runs by hand:
 | Built-in tools | `apps/desktop/{bin,bin-no-xcode}`, `apps/desktop/src/tools.mjs`, `kernel/{repair,package-manager}.mjs`, `scripts/lib/tools.mjs` |
 | The kernel package | `kernel`, `scripts/package-kernel.mjs`, `scripts/lib/kernel*.mjs` |
 | Its download and updates in the app | `apps/desktop/src/{boot,check,cover,installer,runtimes,setup,signatures,state,update-worker,updates,versions,worker}.mjs`, `test/upgrade` |
+| Updates of the app itself | `apps/desktop/src/app-update.mjs`, `scripts/list-app.mjs` |
 | Test versions | `apps/desktop/src/{developer-options,test-builds,test-version}.mjs`, `packages/generic/src/client/{DeveloperOptions.tsx,test-version.ts}`, `scripts/{pack-staging,staging-release}.mjs`, `.github/workflows/staging.yml` |
 | Tests of everything together | `test`, with the shared home, host and browser setup in `test/browser/host.mjs` |
 | The synthetic home that tests start in | `packages/contract` |

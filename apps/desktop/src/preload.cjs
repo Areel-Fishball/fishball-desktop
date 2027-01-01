@@ -21,8 +21,9 @@ contextBridge.exposeInMainWorld('fishballDesktop', {
   /** The switch for test versions. Added with the app 1.6.0. */
   testVersion: {
     /**
-     * @param {'on' | 'off' | 'restart' | 'app'} [action] `restart` uses what has been downloaded, `app` opens the page with newer apps
-     * @returns {Promise<{ isOn: boolean, isTest: boolean, version: string, text?: string, canRestart?: boolean, canGetApp?: boolean } | undefined>} undefined until the app is ready
+     * @param {string} [action] `on`, `off`, or that of `step`
+     * @returns {Promise<{ isOn: boolean, isTest: boolean, version: string, text?: string, app: { version: string, text?: string }, step?: { action: string, label: string } } | undefined>}
+     *   undefined until the app is ready. `version` and `text`: Fishball with its DSH, and what the last search has led to. `app`: the same for the app itself. `step`: what the user can do now
      */
     state: (action) => ipcRenderer.invoke('fishball:test-version', action),
     /** One listener at a time. Called when the state is another one. @returns {() => void} removes it */

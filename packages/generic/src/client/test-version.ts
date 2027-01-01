@@ -4,14 +4,17 @@ export interface TestVersionState {
   isOn: boolean
   /** Whether one runs. */
   isTest: boolean
-  /** What runs, for people. */
+  /** Fishball and its DSH, for people. */
   version: string
-  /** What the switch has led to so far, in the language of the page. */
+  /** What the last search for a newer one has led to, in the language of the page. */
   text?: string
-  canRestart?: boolean
-  canGetApp?: boolean
+  /** The same for the app itself. The first test builds of 1.6.0 did not say it. */
+  app?: { version: string, text?: string }
+  /** What the user can do now, if anything. */
+  step?: { action: string, label: string }
 }
-type Action = 'on' | 'off' | 'restart' | 'app'
+/** `on`, `off`, or that of `step`. */
+type Action = string
 interface Bridge {
   state(action?: Action): Promise<TestVersionState | undefined>
   onChange(listener: () => void): () => void

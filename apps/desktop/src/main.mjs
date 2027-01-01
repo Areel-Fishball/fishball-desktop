@@ -1,5 +1,5 @@
 /** The Electron main process: one window on the DSH host of a kernel, which is downloaded at the first start. */
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, session, shell, WebContentsView } from 'electron'
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, session, shell, WebContentsView } from 'electron'
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -146,7 +146,7 @@ nativeTheme.on('updated', () => {
 installNotifications({ electron: { app, ipcMain, Notification }, getOrigin: () => origin, getWindow: () => window, showWindow })
 
 const updates = createUpdates({
-  electron: { app, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version: () => app.getVersion() + testLabel(), registry: process.env.FISHBALL_REGISTRY, getWindow: () => window,
+  electron: { app, autoUpdater, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version: () => app.getVersion() + testLabel(), registry: process.env.FISHBALL_REGISTRY, getWindow: () => window,
   onChange: () => tellPage(),
 })
 const tellPage = installDeveloperOptions({ electron: { ipcMain }, getOrigin: () => origin, getWindow: () => window, updates })
@@ -306,6 +306,8 @@ if (app.requestSingleInstanceLock() && !process.argv.includes(QUIT)) {
     window?.destroy()
     Promise.allSettled([host?.stop(), setup?.stop(), updates.stop()]).finally(() => { stopped = true; app.quit() })
   })
+  // On a Mac, for a newer app. `before-quit` comes only once all windows are closed, and ours would only hide.
+  autoUpdater.on('before-quit-for-update', () => { quitting = true; window?.destroy() })
   app.whenReady().then(() => {
     // Do not hold up a logout or shutdown. The host stops by itself when the app is gone.
     powerMonitor.on('shutdown', () => { stopped = true })

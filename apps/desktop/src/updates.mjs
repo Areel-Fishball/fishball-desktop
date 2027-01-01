@@ -1,9 +1,14 @@
-/** The app's side of kernel updates: starts the update process, and tells the user in the menu, a dialog and a small notice. */
+/**
+ * All updates, as the user sees them: starts the process that looks for a kernel (update-worker.mjs), looks for a newer app at the same times
+ * (app-update.mjs), and tells of both in the menu, a dialog and one small notice. Nothing in a kernel looks for updates of its own.
+ */
+import { appBuildsUrl, createAppUpdate } from './app-update.mjs'
 import { askPage } from './navigation.mjs'
 import { keepCurrent, readJson, writeJson } from './runtimes.mjs'
-import { APP_PAGE } from './test-builds.mjs'
+import { appPage } from './test-builds.mjs'
 import { dataFor, dataOfTest, setWantsTest, wantsTest } from './test-version.mjs'
-import { isTest, nameOf } from './versions.mjs'
+import { PRODUCT_NAME } from './paths.mjs'
+import { isTest, nameOf, nameOfApp } from './versions.mjs'
 import { startWorker } from './worker.mjs'
 
 /** After the page has loaded, so that the search does not slow down the start. */
@@ -11,6 +16,9 @@ const START_DELAY_MS = 5_000
 /** The app can run for weeks. A sleeping Mac stops timers but not the clock, so an hourly look at the clock is what counts the day. */
 const EVERY_MS = 24 * 3_600_000
 const CLOCK_MS = 3_600_000
+/** How long a notice of a newer app that was put off stays away. The menu always tells. */
+const REMIND_MS = 7 * EVERY_MS
+const isWindows = process.platform === 'win32'
 const when = (time, language) => new Date(time).toLocaleString(language, { month: language === 'zh' ? 'long' : 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const TEXTS = {
   en: {
@@ -20,20 +28,21 @@ const TEXTS = {
     againDetail: 'The app starts again and downloads Fishball. What is on this computer stays in use until the new copy has passed its checks. Your data is not touched.',
     againButton: 'Download Again',
     cancel: 'Cancel',
-    running: ({ id, dsh }, app) => `Fishball ${nameOf(id)}, DSH ${dsh}, app ${app}`,
-    current: () => 'Fishball is up to date.',
-    staging: ({ version }) => `Fishball ${nameOf(version)} is being downloaded and checked. You can go on working.`,
-    staged: ({ version }) => `Fishball ${nameOf(version)} is ready. It is used from the next start on.`,
+    running: ({ id, dsh }) => `Fishball ${nameOf(id)}, DSH ${dsh}`,
+    title: 'Versions and Updates',
+    current: () => 'Up to Date',
+    staging: ({ version }) => `Fishball ${nameOf(version)} is being downloaded and checked. You can go on working`,
+    staged: ({ version }) => `Fishball ${nameOf(version)} is ready. It is used from the next start on`,
     /** The user goes back to a release that cannot read the data as it is. */
     stagedBack: ({ version, time }) => `Restart to return to Fishball ${nameOf(version)} with the data of ${when(time, 'en')}, the data of the test version is kept`,
     shell: () => 'New Fishball version requires a newer Fishball Desktop app',
     none: () => 'No Test Version',
     unread: () => 'Release Too Old',
     unfit: () => 'Test Version Failed Its Check',
-    package: ({ version }) => `Fishball ${nameOf(version)} was not installed: its download did not pass the checks.`,
-    space: () => 'There is not enough free disk space for the update.',
-    folder: ({ folder }) => `The update could not be saved, as Fishball cannot write to ${folder}. Check its permissions and try again.`,
-    error: () => 'The update did not work. Check the internet connection and try again.',
+    package: ({ version }) => `Fishball ${nameOf(version)} was not installed: its download did not pass the checks`,
+    space: () => 'There is not enough free disk space for the update',
+    folder: ({ folder }) => `The update could not be saved, as Fishball cannot write to ${folder}. Check its permissions and try again`,
+    error: () => 'The update did not work. Check the internet connection and try again',
     // The words of the hosted Fishball's own card, see `withoutPlugins` in dsh-instance.
     withoutPlugins: 'Third-party plugins disabled. Turn off or uninstall the one that causes trouble on the Plugins page, then restart to load the others.',
     developer: 'Developer Options',
@@ -41,7 +50,28 @@ const TEXTS = {
     whichData: 'Which data should the test version use?',
     dataNow: 'Current Data',
     dataThen: ({ time }) => `Test Version’s Data (${when(time, 'en')})`,
-    getApp: 'Open Download Page',
+    /** What a newer app comes to, by the kinds in app-update.mjs. */
+    app: {
+      current: () => 'Up to Date',
+      none: () => 'No Installer for This System',
+      offline: () => 'Check Failed: GitHub Unreachable',
+      limit: () => 'Check Failed: Refused by GitHub',
+      broken: () => 'Check Failed: Unreadable Answer from GitHub',
+      available: ({ version }) => `Update to ${nameOfApp(version)} Available`,
+      downloading: ({ version }) => `Downloading ${nameOfApp(version)}…`,
+      ready: ({ version }) => `${nameOfApp(version)} Downloaded`,
+      installing: () => 'Installing…',
+      download: () => 'Download Failed',
+      install: () => 'Installation Failed',
+      package: () => 'Download Failed Its Check',
+      space: () => 'Not Enough Disk Space',
+      folder: ({ folder }) => `Cannot write to ${folder}`,
+    },
+    appNotice: (text) => `Fishball Desktop: ${text}`,
+    both: (kernel, app) => `Updates: Fishball ${nameOf(kernel)}, Fishball Desktop ${nameOfApp(app)}`,
+    download: 'Download Update',
+    install: isWindows ? 'Quit and Open Installer' : 'Restart to Apply Update',
+    page: 'Open Download Page',
     restart: 'Restart to Apply Update',
     later: 'Later',
     close: 'Close',
@@ -53,32 +83,55 @@ const TEXTS = {
     againDetail: 'app 会重新启动并下载 Fishball。新的一份通过检查之前，现有的会一直留着。你的数据不受影响。',
     againButton: '重新下载',
     cancel: '取消',
-    running: ({ id, dsh }, app) => `Fishball ${nameOf(id, true)}，DSH ${dsh}，app ${app}`,
-    current: () => 'Fishball 已是最新版本。',
-    staging: ({ version }) => `正在下载并检查 Fishball ${nameOf(version, true)}，你可以继续工作。`,
-    staged: ({ version }) => `Fishball ${nameOf(version, true)} 已准备好，下次启动时生效。`,
+    running: ({ id, dsh }) => `Fishball ${nameOf(id, true)}，DSH ${dsh}`,
+    title: '版本与更新',
+    current: () => '已是最新版本',
+    staging: ({ version }) => `正在下载并检查 Fishball ${nameOf(version, true)}，你可以继续工作`,
+    staged: ({ version }) => `Fishball ${nameOf(version, true)} 已准备好，下次启动时生效`,
     stagedBack: ({ version, time }) => `重启后换回 Fishball ${nameOf(version, true)}，数据恢复到 ${when(time, 'zh')}，测试版的数据会保留`,
     shell: () => '新版 Fishball 需要先更新 Fishball Desktop 应用',
     none: () => '暂无测试版',
     unread: () => '正式版过旧',
     unfit: () => '测试版检查失败',
-    package: ({ version }) => `未安装 Fishball ${nameOf(version, true)}：下载内容未通过检查。`,
-    space: () => '磁盘空间不足，无法更新。',
-    folder: ({ folder }) => `更新没法保存：不能写入 ${folder}。请检查它的权限后重试。`,
-    error: () => '更新未完成。请检查网络连接后重试。',
+    package: ({ version }) => `未安装 Fishball ${nameOf(version, true)}：下载内容未通过检查`,
+    space: () => '磁盘空间不足，无法更新',
+    folder: ({ folder }) => `更新没法保存：不能写入 ${folder}。请检查它的权限后重试`,
+    error: () => '更新未完成，请检查网络连接后重试',
     withoutPlugins: '已禁用第三方插件。请在插件页里关掉或卸载出问题的那个，再重启以加载其余的。',
     developer: '开发者选项',
     useTest: '使用测试版',
     whichData: '测试版使用哪份数据？',
     dataNow: '当前数据',
     dataThen: ({ time }) => `测试版数据（${when(time, 'zh')}）`,
-    getApp: '打开下载页',
+    app: {
+      current: () => '已是最新版本',
+      none: () => '暂无此系统的安装包',
+      offline: () => '检查失败：无法连接 GitHub',
+      limit: () => '检查失败：GitHub 拒绝访问',
+      broken: () => '检查失败：GitHub 的回应无法读取',
+      available: ({ version }) => `可更新至 ${nameOfApp(version, true)}`,
+      downloading: ({ version }) => `${nameOfApp(version, true)} 下载中……`,
+      ready: ({ version }) => `${nameOfApp(version, true)} 已下载`,
+      installing: () => '安装中……',
+      download: () => '下载失败',
+      install: () => '安装失败',
+      package: () => '下载内容检查失败',
+      space: () => '磁盘空间不足',
+      folder: ({ folder }) => `无法写入 ${folder}`,
+    },
+    appNotice: (text) => `Fishball Desktop ${text}`,
+    both: (kernel, app) => `可更新：Fishball ${nameOf(kernel, true)}、Fishball Desktop ${nameOfApp(app, true)}`,
+    download: '下载更新',
+    install: isWindows ? '退出并打开安装程序' : '重新启动以应用更新',
+    page: '打开下载页',
     restart: '重新启动以应用更新',
     later: '稍后',
     close: '关闭',
   },
 }
 export const textsFor = (language) => TEXTS[/^zh\b/i.test(language ?? '') ? 'zh' : 'en']
+/** What the user has asked for and the app is doing, by the kinds in app-update.mjs. */
+const UNDER_WAY = ['downloading', 'ready', 'installing']
 const isStaged = (status) => ['staged', 'stagedBack'].includes(status?.kind)
 /** The line for a result of the update process. A release that failed its checks needs a newer app, like one that is refused. A test version may just be broken. */
 export const statusText = (texts, status) => texts[status.kind === 'unfit' && !isTest(status.version) ? 'shell' : status.kind](status)
@@ -95,22 +148,23 @@ body { margin: 0; height: 100vh; box-sizing: border-box; padding: 12px 14px; dis
 nav { display: flex; justify-content: flex-end; gap: 8px }
 a { padding: 3px 10px; border-radius: 6px; color: inherit; text-decoration: none; background: light-dark(#ececf0, #3c3c41) }
 a.main { color: #fff; background: #2f6fed }
-</style><div role="status">${escape(text)}</div><nav>${buttons.map(([action, label]) => `<a href="${ACTION}${action}"${action === 'restart' ? ' class="main"' : ''}>${escape(label)}</a>`).join('')}</nav>`)}`
+</style><div role="status">${escape(text)}</div><nav>${buttons.map(([action, label]) => `<a href="${ACTION}${action}"${action === 'close' ? '' : ' class="main"'}>${escape(label)}</a>`).join('')}</nav>`)}`
 /** Below the page's header row. At the bottom it would cover the button that sends a message. */
 const NOTICE = { width: 340, height: 104, right: 16, top: 56 }
 
 /**
  * @param {object} options
- * @param {Pick<typeof import('electron'), 'app' | 'dialog' | 'Menu' | 'session' | 'shell' | 'WebContentsView'>} options.electron
+ * @param {Pick<typeof import('electron'), 'app' | 'autoUpdater' | 'dialog' | 'Menu' | 'session' | 'shell' | 'WebContentsView'>} options.electron
  * @param {ReturnType<typeof import('./paths.mjs').appPaths>} options.paths
  * @param {string} options.appFolder
  * @param {string} options.build this build of the app
  * @param {() => string} options.version of the app, as the user reads it
+ * @param {string} [options.builds] another place for what comes from GitHub, for tests
  * @param {string} [options.registry] another registry, for tests
  * @param {() => import('electron').BrowserWindow | undefined} options.getWindow
  * @param {() => void} [options.onChange] what `state` says is another thing now
  */
-export function createUpdates({ electron: { app, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version = () => app.getVersion(), registry, getWindow, onChange = () => {} }) {
+export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version = () => app.getVersion(), registry, builds = process.env.FISHBALL_TEST_BUILDS, getWindow, onChange = () => {} }) {
   let kernel
   let status
   let worker
@@ -119,6 +173,9 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
   let notice
   let cleaned
   let stopped = false
+  /** The user is looking at the dialog, which says it all. */
+  let isAsked = false
+  const appUpdate = createAppUpdate({ electron: { app, autoUpdater, session }, paths, appFolder, build, base: appBuildsUrl(builds, registry), wantsTest: () => wantsTest(paths), onChange })
 
   /** The page's language, which the user can set in DSH, or else the system's. */
   async function texts() {
@@ -153,17 +210,58 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
       event.preventDefault()
       if (!event.url.startsWith(ACTION)) return
       closeNotice()
-      if (event.url === `${ACTION}restart`) restart()
-      if (event.url === `${ACTION}app`) openAppPage()
+      steps[event.url.slice(ACTION.length)]?.()
     })
     window.contentView.addChildView(view)
     notice = { window, view, place }
     view.webContents.loadURL(noticePage(text, buttons)).catch(() => {})
   }
 
-  const openAppPage = () => { shell.openExternal(APP_PAGE).catch(() => {}) }
-  /** A test version that needs a newer app finds that on a page of its own. */
-  const needsTestApp = (result) => result.kind === 'shell' && wantsTest(paths)
+  /** What the user can do next. Where they do it, in the notice, the dialog or the page's settings, makes no difference. */
+  const steps = { restart, download: updateApp, install: installApp, page: () => { shell.openExternal(appPage(wantsTest(paths))).catch(() => {}) } }
+  /** The one step that makes sense now, as a name in `steps`, or undefined. A restart also uses a kernel that is ready. */
+  function nextStep() {
+    const kind = appUpdate.status?.kind
+    if (kind === 'ready') return 'install'
+    if (kind === 'available') return appUpdate.canInstall() ? 'download' : 'page'
+    if (UNDER_WAY.includes(kind)) return undefined
+    // What went wrong is the news then, and a kernel that is ready is used by the next start anyway.
+    if (['download', 'install', 'package', 'space', 'folder'].includes(kind)) return 'page'
+    return isStaged(status) ? 'restart' : needsNewerApp(status) ? 'page' : undefined
+  }
+  /** A release that failed its checks counts as one that needs a newer app, see `statusText`. */
+  const needsNewerApp = (result) => result?.kind === 'shell' || (result?.kind === 'unfit' && !isTest(result.version))
+
+  /** Downloads the newer app, and says how that went: the user may have gone on working for minutes. */
+  async function updateApp() {
+    const words = await texts()
+    const done = appUpdate.download()
+    if (appUpdate.status?.kind === 'downloading') showAppNotice(words)
+    await done
+    showAppNotice(words)
+  }
+  /** The app ends with it, unless something went wrong or the user gave no password. */
+  async function installApp() {
+    await appUpdate.install()
+    if (appUpdate.status?.kind !== 'installing') showAppNotice(await texts())
+  }
+  function showAppNotice(words) {
+    // The user may want the other kind of versions by now.
+    if (!appUpdate.status) return
+    const step = nextStep()
+    const { version } = status ?? {}
+    const text = appUpdate.status.kind === 'available' && isStaged(status) ? words.both(version, appUpdate.status.version) : words.appNotice(words.app[appUpdate.status.kind](appUpdate.status))
+    showNotice(text, step ? [['close', words.later], [step, words[step]]] : [['close', words.close]])
+  }
+  /** Whether it is time to tell of a newer app, which is then not done again for a week. */
+  function isNewsOfApp() {
+    const { kind, version: newer } = appUpdate.status ?? {}
+    if (kind !== 'available') return false
+    const told = readJson(paths.noticedFile)
+    if (told?.app?.version === newer && Date.now() - told.app.time < REMIND_MS) return false
+    writeJson(paths.noticedFile, { ...told, app: { version: newer, time: Date.now() } })
+    return true
+  }
 
   /** The app's normal way to quit, and then a new start. */
   function restart() {
@@ -173,20 +271,27 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
 
   async function announce(result) {
     const words = await texts()
-    if (result.known) return
+    if (!isAsked && isNewsOfApp()) return showAppNotice(words)
+    const app = appUpdate.status?.kind
+    // The app has a notice of its own then, and its restart uses the kernel too.
+    if (result.known || (isStaged(result) && UNDER_WAY.includes(app))) return
     if (isStaged(result)) return showNotice(statusText(words, result), [['close', words.later], ['restart', words.restart]])
     if (!['shell', 'unfit', 'package'].includes(result.kind)) return
+    // A newer app is on its way to the user, or they know of it.
+    if (needsNewerApp(result) && ['available', ...UNDER_WAY].includes(app)) return
     // Nothing the user can do in here, so say it once for each version. The menu always tells.
     const told = readJson(paths.noticedFile)
     if (told?.version === result.version && told.build === build) return
-    writeJson(paths.noticedFile, { version: result.version, build })
-    showNotice(statusText(words, result), [['close', words.close], ...needsTestApp(result) ? [['app', words.getApp]] : []])
+    writeJson(paths.noticedFile, { ...told, version: result.version, build })
+    const step = nextStep()
+    showNotice(statusText(words, result), [['close', words.close], ...step ? [[step, words[step]]] : []])
   }
 
   /** @returns {Promise<void>} resolves once there is something to tell: the result, or that a download has begun */
   function check(force) {
     if (worker) return worker.told
     lastLook = Date.now()
+    const looked = appUpdate.look()
     const { promise: told, resolve: tell } = Promise.withResolvers()
     const onStatus = (message) => {
       // The user goes on working, so how far it is does not matter here.
@@ -196,33 +301,42 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
       status = found?.kind === 'copy' ? { ...message, kind: 'stagedBack', time: found.copy.time } : message
       tell()
       onChange()
-      if (message.kind !== 'staging') announce(status).catch(() => {})
+      // Both results first, so that there is one notice for both.
+      if (message.kind !== 'staging') looked.then(() => announce(status)).catch(() => {})
     }
     worker = { told, tell, ...startWorker({ session: session.defaultSession, paths, appFolder, build, registry, task: { mode: 'update', active: kernel.id, force }, onStatus }) }
     return told
   }
 
+  /** The two parts with their versions and what is known of each. */
+  const partsNow = (words) => ({
+    version: words.running(kernel), ...status && { text: statusText(words, status) },
+    app: { version: `${PRODUCT_NAME} ${version()}`, ...appUpdate.status && { text: words.app[appUpdate.status.kind](appUpdate.status) } },
+  })
+
   /** The menu item. The user asked, so a dialog is all right here, and a version that failed gets another try. */
   async function showStatus() {
     if (!kernel) return
     await cleaned
+    const looked = appUpdate.look()
     if (!worker && !isStaged(status)) await check(true)
     else if (worker) await worker.told
     if (status.known && !isStaged(status)) { await worker?.closed; await check(true) }
+    await looked
     const words = await texts()
-    const canRestart = isStaged(status)
-    const canGetApp = needsTestApp(status)
+    const step = nextStep()
+    const { app: shellNow, ...kernelNow } = partsNow(words)
     const window = getWindow()
     const options = {
       type: 'info',
-      message: words.running(kernel, version()),
-      detail: statusText(words, status),
-      buttons: canRestart ? [words.restart, words.later] : canGetApp ? [words.getApp, words.close] : ['OK'],
-      cancelId: canRestart || canGetApp ? 1 : 0,
+      message: words.title,
+      detail: [kernelNow, shellNow].map((part) => `${part.version}\n${part.text}`).join('\n\n'),
+      buttons: step ? [words[step], words.later] : ['OK'],
+      cancelId: step ? 1 : 0,
+      noLink: true,
     }
     const { response } = await (window?.isVisible() ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options))
-    if (response === 0 && canRestart) restart()
-    if (response === 0 && canGetApp) openAppPage()
+    if (response === 0 && step) void steps[step]()
   }
 
   /** For a kernel that is damaged. The next start downloads it once more, see setup.mjs. */
@@ -239,16 +353,12 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
     restart()
   }
 
-  /** What the developer options show. `text`: the last result, as the menu says it too. */
+  /** What the developer options show: what the dialog says too, and the same next step. */
   async function state() {
     if (!kernel) return undefined
     const words = await texts()
-    const isOn = wantsTest(paths)
-    return {
-      isOn, isTest: isTest(kernel.id), version: words.running(kernel, version()),
-      // Only what comes of the switch. Ordinary updates have their notice.
-      ...status && (isOn || isTest(kernel.id)) && { text: statusText(words, status), canRestart: isStaged(status), canGetApp: needsTestApp(status) },
-    }
+    const step = nextStep()
+    return { isOn: wantsTest(paths), isTest: isTest(kernel.id), ...partsNow(words), ...step && { step: { action: step, label: words[step] } } }
   }
 
   /** Takes test versions, or releases again. The first one is downloaded at once, and like any update used from the next start on. */
@@ -270,6 +380,7 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
     const old = worker
     worker = undefined
     status = undefined
+    appUpdate.reset()
     closeNotice()
     await old?.stop()
     old?.tell()
@@ -282,8 +393,7 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
   return {
     state,
     useTest: switchTo,
-    openAppPage,
-    restart,
+    steps,
     /** From the message that a test version does not run: the next start downloads the release. */
     release() {
       setWantsTest(paths, false)
@@ -293,7 +403,7 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
     get menuItems() {
       const words = textsFor(app.getLocale())
       return [
-        { label: words.menu, click: () => { showStatus().catch(() => {}) } },
+        { label: words.menu, click: () => { isAsked = true; showStatus().catch(() => {}).finally(() => { isAsked = false }) } },
         { label: words.again, click: () => { askAgain().catch(() => {}) } },
         { label: words.developer, submenu: [
           { id: MENU_ITEM, type: 'checkbox', label: words.useTest, checked: wantsTest(paths), click: () => { void switchTo(!wantsTest(paths)) } },
@@ -318,6 +428,7 @@ export function createUpdates({ electron: { app, dialog, Menu, session, shell, W
     async stop() {
       stopped = true
       clearTimeout(timer)
+      appUpdate.stop()
       await worker?.stop()
     },
   }

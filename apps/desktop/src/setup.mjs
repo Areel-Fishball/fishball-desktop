@@ -5,7 +5,7 @@
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { askPage } from './navigation.mjs'
-import { APP_PAGE } from './test-builds.mjs'
+import { appPage } from './test-builds.mjs'
 import { setWantsTest, wantsTest } from './test-version.mjs'
 import { nameOf } from './versions.mjs'
 import { startWorker } from './worker.mjs'
@@ -29,7 +29,7 @@ const TEXTS = {
     unfit: ['Problem with this version', ({ version }) => `Fishball ${nameOf(version)} did not pass its checks.`],
     none: ['No test version', () => ''],
     unread: ['Release too old', () => 'The data here is from a newer version.'],
-    shell: ['This app is too old', () => 'The newest Fishball needs a newer version of this app. Please download the app again.'],
+    shell: ['This app is too old', () => 'The newest Fishball needs a newer version of this app.'],
     done: ['Download complete', () => ''],
     quit: 'Quit', retry: 'Try Again', log: 'Show Log', keep: 'Keep the Current One', release: 'Return to the Release', app: 'Open Download Page',
   },
@@ -44,7 +44,7 @@ const TEXTS = {
     unfit: ['当前版本错误', ({ version }) => `Fishball ${nameOf(version, true)} 没通过检查`],
     none: ['暂无测试版', () => ''],
     unread: ['正式版过旧', () => '现有数据来自更新的版本'],
-    shell: ['需要更新 app', () => '最新的 Fishball 需要新版的 app，请重新下载 app'],
+    shell: ['需要更新 app', () => '最新的 Fishball 需要新版的 app'],
     done: ['下载好了', () => ''],
     quit: '退出', retry: '重试', log: '打开日志', keep: '继续用现有的', release: '换回正式版', app: '打开下载页',
   },
@@ -69,7 +69,7 @@ export function pageFor(status, { language, canKeep = false }) {
     preparing: [leave], downloading: [leave], checking: [], done: [],
     offline: [button('retry', 'main')], error: [button('retry', 'main')],
     space: [button('retry', 'main')], folder: [button('retry', 'main')], unfit: [button('log'), button('retry', 'main')], none: [button('retry', 'main')], unread: [button('retry', 'main')],
-    shell: [button('quit', status.test ? undefined : 'main'), ...status.test ? [button('app', 'main')] : []],
+    shell: [button('quit'), button('app', 'main')],
   }[kind]
   const hasEnded = !['preparing', 'downloading', 'checking', 'done'].includes(kind)
   if (hasEnded && status.test) buttons.unshift(button('release', 'quiet'))
@@ -139,7 +139,7 @@ export function createSetup({ electron: { app, net, session, shell }, paths, app
     retry: () => run(true),
     quit: () => app.quit(),
     release: async () => { await worker?.stop(); setWantsTest(paths, false); run(true) },
-    app: () => { shell.openExternal(APP_PAGE).catch(() => {}) },
+    app: () => { shell.openExternal(appPage(wantsTest(paths))).catch(() => {}) },
     log: () => shell.showItemInFolder(paths.updateLog),
     keep: async () => { await worker?.stop(); finish('kept') },
   }

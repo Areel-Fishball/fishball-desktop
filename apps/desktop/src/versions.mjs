@@ -25,8 +25,8 @@ export class NeedsNewerApp extends UnfitKernel {}
 export const isExact = (version) => typeof version === 'string' && version.length <= 64 && semver.valid(version) === version
 
 /** A build of a repository's branch `staging`, from GitHub and never from npm: `1.6.0-staging.<time>.<commits>`. See test-builds.mjs. */
-const TEST_BUILD = /^(\d+\.\d+\.\d+)-staging\.\d+\.([\da-f]+)/
-const isTestVersion = (version) => TEST_BUILD.test(version)
+const TEST_BUILD = /^(\d+\.\d+\.\d+)-staging\.\d+\.g?([\da-f]+)/
+export const isTestVersion = (version) => TEST_BUILD.test(version)
 /** A test build counts as the release that it is to become: for a range, semver puts it below that one. */
 export const asReleased = (version) => TEST_BUILD.exec(version)?.[1] ?? version
 
@@ -63,6 +63,11 @@ export function partsOf(id) {
 }
 /** Whether it is a test version. The core and the kernel of one pair always come from the same place. */
 export const isTest = (id) => { const parts = partsOf(id); return parts !== undefined && isTestVersion(parts.core) && isTestVersion(parts.kernel) }
+/** The same for the app, which has one version and one commit. */
+export function nameOfApp(version, isChinese = false) {
+  const [, number, commit] = TEST_BUILD.exec(version) ?? []
+  return !number ? version : isChinese ? `${number} 测试版 ${commit}` : `${number} test version ${commit}`
+}
 /** What people read. A test version is named by the commits that it was built from. */
 export function nameOf(id, isChinese = false) {
   const { core, kernel } = partsOf(id)

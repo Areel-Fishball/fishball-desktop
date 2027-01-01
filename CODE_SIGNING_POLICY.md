@@ -32,7 +32,8 @@ The app has no telemetry, no advertising and no account of its own, and the proj
 - **npm** (registry.npmjs.org), by itself: at the first start, some seconds after each later start and once a day while it runs, to find and download Fishball. As with
   any download, npm sees your network address and which packages are asked for. Nothing about you or your work is sent. There is no switch for this yet.
   npm's [privacy policy](https://docs.npmjs.com/policies/privacy) applies.
-- **GitHub** (github.com), only while you have Developer Options switched on: at the same times, to find and download test versions.
+- **GitHub** (github.com), by itself at the same times: to see whether there is a newer version of the app, which is downloaded only when you press the button. While you have Developer Options switched on, also to
+  find and download test versions. GitHub sees your network address and which files are asked for.
   GitHub's [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies.
 - **The model provider that you set up**: your messages, and what the assistant needs for its answer, such as files you let it read. That provider's policy applies.
 - **What you add or ask for**: plugins, MCP servers, other DSH computers, and websites or commands that the assistant uses for you.

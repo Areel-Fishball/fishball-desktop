@@ -16,16 +16,17 @@ export function createDeveloperOptions(testVersion: TestVersion) {
   return function DeveloperOptions({ t }: { t: (key: LocaleKey) => string }) {
     const state = useSyncExternalStore(testVersion.subscribe, testVersion.getSnapshot)
     if (!state) return null
+    const { step } = state
     return (
       <div style={STYLE.row} role="group" aria-label={t('title')} data-fishball-test-version={state.isTest ? 'runs' : state.isOn ? 'on' : 'off'}>
         <div style={STYLE.text}>
           <div style={STYLE.title}>{t('title')}</div>
           <div style={STYLE.detail}>{t('detail')}</div>
-          <div style={STYLE.detail}>{state.version}</div>
-          {state.text && <div style={STYLE.detail} role="status">{state.text}</div>}
+          {[state, state.app].map((part) => part && (
+            <div key={part === state ? 'fishball' : 'app'} style={STYLE.detail} role="status">{[part.version, part.text].filter(Boolean).join(' · ')}</div>
+          ))}
         </div>
-        {state.canGetApp && <Button variant="outline" size="sm" onClick={() => testVersion.act('app')}>{t('app')}</Button>}
-        {state.canRestart && <Button variant="primary" size="sm" onClick={() => testVersion.act('restart')}>{t('restart')}</Button>}
+        {step && <Button variant="primary" size="sm" onClick={() => testVersion.act(step.action)}>{step.label}</Button>}
         <Switch checked={state.isOn} onChange={(isOn) => testVersion.act(isOn ? 'on' : 'off')} label={t('detail')} />
       </div>
     )

@@ -8,11 +8,11 @@ const CHANNEL = 'fishball:test-version'
  * @param {Pick<typeof import('electron'), 'ipcMain'>} options.electron
  * @param {() => string | undefined} options.getOrigin the host's origin
  * @param {() => import('electron').BrowserWindow | undefined} options.getWindow
- * @param {{ state: () => Promise<any>, useTest: (isOn: boolean) => Promise<void>, restart: () => void, openAppPage: () => void }} options.updates
+ * @param {{ state: () => Promise<any>, useTest: (isOn: boolean) => Promise<void>, steps: Record<string, () => void> }} options.updates
  * @returns {() => void} tells the page that the state is another one
  */
 export function installDeveloperOptions({ electron: { ipcMain }, getOrigin, getWindow, updates }) {
-  const actions = { on: () => updates.useTest(true), off: () => updates.useTest(false), restart: updates.restart, app: updates.openAppPage }
+  const actions = { on: () => updates.useTest(true), off: () => updates.useTest(false), ...updates.steps }
   ipcMain.handle(CHANNEL, async (event, action) => {
     if (!isOwnPage(event, getWindow(), getOrigin())) return undefined
     // A download takes minutes, and how it goes is in the state.

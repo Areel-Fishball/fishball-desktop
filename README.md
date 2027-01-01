@@ -19,6 +19,8 @@ From this repository's [Releases](../../releases) page.
 
 The first start downloads Fishball itself from npm, about 200 MB, and takes some minutes. It needs about 1.4 GB of free space. After that the app opens without a network.
 
+From version 1.6.0 on the app finds newer versions of Fishball and of itself. If you have an older one, download the app once more by hand.
+
 ### Windows warns about the test version
 
 It is not signed yet, so Windows does not know who made it. Download it only from this repository. Then:
@@ -56,7 +58,7 @@ For trying what comes next, before it is released. Switch on **Developer Options
 - Your data goes along. The app first keeps a copy. If you go back to a release that is older than the test version, you get your data as it was before, and what the test version had is kept for the next time.
 - New builds come by themselves, as updates do. The name of the window and a tag beside the logo say that a test version runs.
 - If a test version does not start, the message has a button that brings back the release.
-- Rarely a test version needs a newer app. The [test version of the app](../../releases/tag/staging-build) is there for Linux and Windows. It is not signed.
+- When the app itself has changed, it offers its own test version. The [files](../../releases/tag/staging-build) for Linux and Windows are not signed.
 
 These versions are built from the branch `staging` and can be broken.
 

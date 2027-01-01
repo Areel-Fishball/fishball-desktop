@@ -31,14 +31,17 @@ The wording in System Settings can differ between macOS versions.
 Some seconds after each start, and once a day while it runs, the app asks npm for a newer Fishball. It uses your Mac's proxy setting,
 except for SOCKS proxies. If there is one, it is downloaded and checked in the
 background (only what has changed). A small notice then offers **Restart to Apply Update**. You
-can ignore it: the update is used from the next start on. **Check for Updates…** in the app menu shows the versions and tries
+can ignore it: the update is used from the next start on. **Check for Updates…** in the app menu shows the versions of Fishball and of the app, and tries
 again. You need no Node, npm or other tools.
 
 - If the new version cannot be opened, the app opens it without your plugins and says so. Turn off or uninstall the one that causes trouble on the Plugins page, then restart.
 - If that does not help either, a message offers the log and **Download Again**, which also takes a newer version once there is one. Your data stays as it is.
 - **Download Fishball Again…** in the app menu replaces a Fishball that is damaged. Your data is not touched.
-- "New Fishball version requires a newer Fishball Desktop app" means that this app cannot run it. Get a newer app.
-- The app itself is only updated with a new app. Our three plugins come with Fishball.
+- "New Fishball version requires a newer Fishball Desktop app" means that this app cannot run it. The button leads to the newer app.
+- Our three plugins come with Fishball.
+
+At the same times the app asks GitHub for a newer version of itself. If there is one, the notice offers **Download Update**, and when it is there, **Restart to Apply Update**. Nothing is downloaded before you press it.
+On Windows the second button opens the installer, and on Linux the system asks for your password. An app of version 1.5.0 or older does not look: download the new one once by hand.
 
 How it works, and what it cannot protect: `KERNEL.md`.
 
