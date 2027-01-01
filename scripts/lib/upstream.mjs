@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util'
 import semver from 'semver'
 import { CORE, DSH } from '../../apps/desktop/src/versions.mjs'
 
-const PLUGINS = ['packages/generic/package.json', 'packages/local-agents/package.json', 'packages/fishball-notifications/package.json', 'packages/local-dsh/package.json']
+const PLUGINS = ['packages/generic/package.json', 'packages/fishball-notifications/package.json', 'packages/local-dsh/package.json']
 const WORKSPACES = [...PLUGINS, 'packages/contract/package.json', 'apps/desktop/package.json']
 export const MANIFESTS = ['versions.json', 'package.json', 'kernel/profile.json', 'kernel/local-dsh.json', ...WORKSPACES]
 /** For the local DSH. It is released together with fishball-core, with the same version. */

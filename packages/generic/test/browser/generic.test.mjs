@@ -26,12 +26,6 @@ const shot = async (page, name) => { if (SCREENSHOTS) await page.screenshot({ pa
 
 const waitForTitle = (page, title) => page.waitForFunction((wanted) => document.title === wanted, title)
 
-async function openLocalAgents(page) {
-  const [response] = await Promise.all([page.waitForResponse(/\/api\/local-agents\/sessions/), button(page, 'Local Agents').click()])
-  assert.equal(response.status(), 200)
-  await button(page, 'Fishball').last().click()
-}
-
 async function assertBranded(page) {
   await waitForTitle(page, PRODUCT)
   assert.equal(await tag(page).innerText(), PRODUCT)
@@ -66,7 +60,6 @@ describe('fishball-generic in the browser', { concurrency: 2 }, () => {
       await chat(page, mock, `Tell me about ${UPSTREAM}`)
       await page.getByText(`Tell me about ${UPSTREAM}`).last().waitFor()
       await page.waitForFunction((suffix) => document.title.endsWith(suffix), ` — ${PRODUCT}`)
-      await openLocalAgents(page)
       assert.deepEqual(errors, [])
       await session.close()
 
@@ -76,12 +69,11 @@ describe('fishball-generic in the browser', { concurrency: 2 }, () => {
       assert.deepEqual(hosts.page, [], 'the page contacted only DSH')
     })
 
-    await t.test('disabled: DeepSeek returns, Fishball and Local Agents still work', async () => {
+    await t.test('disabled: DeepSeek returns, Fishball still works', async () => {
       const { page, errors } = await session.open({ env, without: [GENERIC] })
       await page.waitForFunction((name) => document.title.endsWith(name), UPSTREAM)
       assert.equal(await tag(page).innerText(), 'Deepseek Harness')
       await chat(page, mock, 'Still there?')
-      await openLocalAgents(page)
       await button(page, 'Settings').click()
       const settings = page.getByRole('dialog', { name: 'Settings' })
       await button(settings, 'Models').click()

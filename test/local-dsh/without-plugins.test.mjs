@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { makeHome, startFishball } from './harness.mjs'
+import { makeHome, ROUTE, startFishball } from './harness.mjs'
 
 const GOOD = 'synthetic-good'
 const BAD = 'synthetic-bad'
@@ -53,7 +53,7 @@ test('a start without the user\'s plugins', async (t) => {
   const manifest = bundles(home)
   fishball = await start(without)
   assert.deepEqual(await works(fishball), [])
-  assert.equal((await fishball.ask('/api/local-agents/sessions')).status, 200)
+  assert.equal((await fishball.ask(ROUTE)).status, 200)
   assert.deepEqual(bundles(home), manifest, 'both are still installed and on')
   await fishball.stop()
   await assert.rejects(startFishball(home), 'only that one start left it out')

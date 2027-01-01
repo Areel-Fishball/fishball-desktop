@@ -320,7 +320,7 @@ try {
     await sleep(3_000)
     picture('fishball')
     assert.equal(current().current, first)
-    assert.equal(await app.inPage(`fetch('/api/local-agents/sessions').then((response) => response.status)`), 200)
+    assert.equal(await app.inPage(`fetch('/api/fishball-local-dsh').then((response) => response.status)`), 200)
     const longest = Math.max(...readdirSync(paths.runtimes, { recursive: true }).map((file) => join(paths.runtimes, file).length))
     const sandboxed = await app.inMain('return electron.app.getAppMetrics().filter(({ type }) => type === "Tab").every(({ sandboxed }) => sandboxed !== false)')
     return { seconds, longestPath: longest, sandboxed, title: await app.inMain('return electron.BrowserWindow.getAllWindows()[0].getTitle()') }

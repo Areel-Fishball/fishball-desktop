@@ -1,5 +1,5 @@
 /**
- * Launches the packaged app the way a user would, but with a new, empty HOME: checks Fishball and Local Agents in
+ * Launches the packaged app the way a user would, but with a new HOME: checks Fishball in
  * the real window, quits, and looks for anything left running. Three times. Needs `npm run package:mac` and
  * `npm run package:kernel` first.
  */
@@ -94,7 +94,6 @@ const button = (text) => `[...document.querySelectorAll('button')].find((item) =
 
 async function runOnce(number, folders) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'fishball-app-')))
-  // The sessions of all four agents, so that the viewer has something to open.
   cpSync(FIXTURE_HOME, home, { recursive: true })
   const paths = appPaths({ HOME: home })
   await giveKernel(paths)
@@ -125,9 +124,7 @@ async function runOnce(number, folders) {
     await waitFor('Fishball is loaded', START_TIMEOUT_MS, () => page.evaluate(
       `document.documentElement.hasAttribute('data-fishball-page') && !!document.querySelector('[data-fishball-nav=fishball]')`))
     const seconds = ((Date.now() - started) / 1000).toFixed(1)
-    await waitFor('Local Agents is open', START_TIMEOUT_MS, () => page.evaluate(
-      `${button('Continue')}?.click(); ${button('Local Agents')}?.click(); !!document.querySelector('[data-slot=main] [data-plugin=fishball-local-agents], [data-fishball-local-agents]')`))
-    assert.equal(await page.evaluate(`fetch('/api/local-agents/sessions').then((response) => response.status)`), 200)
+    assert.equal(await page.evaluate(`fetch('/api/fishball-local-dsh').then((response) => response.status)`), 200)
     if (number === 1) {
       const layouts = await checkTitlebar(page, () => sleep(500))
       console.log(`ok   titlebar: every control is reachable in ${layouts.length} layouts`)
@@ -150,7 +147,7 @@ async function runOnce(number, folders) {
     assert.doesNotMatch(readFileSync(paths.hostLog, 'utf8'), /token=(?!\[hidden\])/, 'no token in the log')
     assert.deepEqual(readdirSync(join(home, 'Library', 'Application Support')), [APP_NAME], 'one data folder')
     const shared = candidates.length > 0 ? ', helper left to another DSH that uses it' : ''
-    console.log(`ok   run ${number}: Fishball in ${seconds} s, Local Agents open, quit, ${seen.size} processes seen, none left${shared}`)
+    console.log(`ok   run ${number}: Fishball in ${seconds} s, quit, ${seen.size} processes seen, none left${shared}`)
   } catch (error) {
     if (existsSync(paths.hostLog)) console.error(`host log:\n${readFileSync(paths.hostLog, 'utf8')}`)
     throw error

@@ -3,7 +3,6 @@
   "private": true,
   "dependencies": {
     "fishball-generic": "1.5.0",
-    "fishball-local-agents": "1.5.0",
     "fishball-notifications": "1.5.0",
     "fishball-local-dsh": "1.5.0",
     "fishball-core": "1.5.0"
@@ -14,7 +13,6 @@
         "@deepseek-ai/dsh-base",
         "@deepseek-ai/dsh-web-app",
         "fishball-generic",
-        "fishball-local-agents",
         "fishball-notifications",
         "fishball-local-dsh",
         "fishball-core"

@@ -41,7 +41,9 @@ export function prepareProfile({ boot: { initProfile, resolveProfileDir }, dshHo
   const manifest = readJson(manifestPath)
   const seen = new Set(manifest[STATE]?.seen ?? [])
   const shipped = template.dsh.profile.bundles
-  const current = manifest.dsh?.profile?.bundles ?? []
+  // Bundles of an earlier kernel that this one does not bring. Their links lead into that kernel's folder, which an update deletes.
+  const retired = [...seen].filter((name) => !shipped.includes(name))
+  const current = (manifest.dsh?.profile?.bundles ?? []).filter((name) => !retired.includes(name))
 
   const wanted = (required ? [...shipped, ...current.filter((name) => !shipped.includes(name))]
     : [...current, ...shipped.filter((name) => !seen.has(name) && !current.includes(name))])
@@ -51,7 +53,7 @@ export function prepareProfile({ boot: { initProfile, resolveProfileDir }, dshHo
   const bundles = [...wanted.filter((name) => name !== CORE), ...wanted.filter((name) => name === CORE)]
 
   const dependencies = { ...manifest.dependencies }
-  for (const name of Object.keys(template.dependencies)) {
+  for (const name of [...retired, ...Object.keys(template.dependencies)]) {
     const removedByUser = !required && seen.has(name) && !(name in dependencies)
     delete dependencies[name]
     const link = join(dir, 'node_modules', name)
@@ -59,7 +61,7 @@ export function prepareProfile({ boot: { initProfile, resolveProfileDir }, dshHo
     // Only the link itself: behind it are the app's or the kernel's own files.
     if (old?.isSymbolicLink()) unlinkSync(link)
     else if (old) rmSync(link, { recursive: true })
-    if (removedByUser || without.includes(name)) continue
+    if (retired.includes(name) || removedByUser || without.includes(name)) continue
     // Linked again on every start: the app may have been moved or replaced since the last one.
     const target = locate(name)
     mkdirSync(join(dir, 'node_modules'), { recursive: true })
@@ -71,7 +73,7 @@ export function prepareProfile({ boot: { initProfile, resolveProfileDir }, dshHo
     ...manifest,
     dependencies,
     dsh: { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } },
-    [STATE]: { seen: [...new Set([...seen, ...shipped])] },
+    [STATE]: { seen: shipped },
   }
   // Replaced in one step, so a crash cannot leave half a manifest.
   writeFileSync(`${manifestPath}.tmp`, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 })

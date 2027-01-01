@@ -19,7 +19,7 @@ const GENERIC = 'fishball-generic'
 /** Fishball has none of these in its profile. The kernel brings the connector for the local DSH alone. */
 const FORBIDDEN = /^(dsh-agent-connector|dsh-connector.*|dsh-instance)$/
 const FOR_LOCAL_DSH = ['dsh-agent-connector']
-const SESSIONS = '/api/local-agents/sessions'
+const ROUTE = '/api/fishball/targets'
 /** fishball-core switches off a row that only a hosted Fishball has. */
 const EXPECTED_MISSING_ROWS = ['dsh-instance']
 
@@ -90,7 +90,7 @@ async function checkConfig(scenario, home, env, generic) {
   assert.equal(code, 0, `--dump-config failed: ${output.stderr}`)
   const rows = rowsOf(output.stdout)
 
-  assert.ok(rows.has('fishball-local-agents') && rows.has('fishball-core'), 'our rows are composed')
+  assert.ok(rows.has('fishball-local-dsh') && rows.has('fishball-core'), 'our rows are composed')
   assert.equal(rows.has(GENERIC), generic)
   assert.ok(!isOff(rows.get('llm-pi-ai')), 'generic providers stay available')
   for (const id of switchedOff) {
@@ -122,14 +122,14 @@ async function checkHost(scenario, home, env) {
     const { origin } = new URL(url)
     log(scenario, 'the host boots')
 
-    assert.equal((await fetch(origin + SESSIONS)).status, 401, 'no login')
+    assert.equal((await fetch(origin + ROUTE)).status, 401, 'no login')
     const login = await fetch(url, { redirect: 'manual' })
     const cookie = login.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ')
-    const response = await fetch(origin + SESSIONS, { headers: { cookie } })
+    const response = await fetch(origin + ROUTE, { headers: { cookie } })
     assert.equal(response.status, 200, 'with login')
-    assert.ok(Array.isArray((await response.json()).sessions))
+    assert.ok(Array.isArray((await response.json()).targets))
     const page = await (await fetch(origin, { headers: { cookie } })).text()
-    assert.match(page, /fishball-local-agents\/client\.js/, 'the page loads our browser half')
+    assert.match(page, /fishball-local-dsh\/client\.js/, 'the page loads our browser half')
     log(scenario, 'route answers 401 without login and 200 with it')
 
     tree = processTree(child.pid)
@@ -162,7 +162,7 @@ async function runScenario(scenario, without) {
   }
 }
 
-for (const dir of ['generic', 'local-agents']) {
+for (const dir of ['generic', 'local-dsh']) {
   assert.ok(existsSync(join(ROOT, 'packages', dir, 'lib/client.js')), 'run npm run build first')
 }
 assert.ok(switchedOff.length > 0, 'the generic patch lists rows')

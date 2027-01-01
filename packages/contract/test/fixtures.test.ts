@@ -3,9 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { zstdDecompressSync } from 'node:zlib'
-import { AGENT_KINDS, agentOfKey } from '../src/index.ts'
 import { FIXTURE_FILES, FIXTURE_HOME } from '../src/fixtures.ts'
-import { SAMPLE_MESSAGES, SAMPLE_SESSIONS } from '../src/sample.ts'
 
 const bytes = (name: keyof typeof FIXTURE_FILES) => readFileSync(join(FIXTURE_HOME, FIXTURE_FILES[name]))
 const MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
@@ -48,13 +46,4 @@ test('the dsh transcript is several zstd frames and the last one is partial', ()
   assert.match(text, /"reasoning".*"diffs"/s)
   assert.equal(text.split('\n').filter((line) => line.includes('not JSON')).length, 1)
   assert.throws(() => zstdDecompressSync(data.subarray(last)))
-})
-
-test('sample data covers every agent and every block type', () => {
-  assert.deepEqual(SAMPLE_SESSIONS.map((session) => session.agent), [...AGENT_KINDS])
-  for (const session of SAMPLE_SESSIONS) assert.equal(agentOfKey(session.key), session.agent)
-  const types = new Set(SAMPLE_MESSAGES.flatMap((message) => message.blocks.map((block) => block.type)))
-  assert.deepEqual([...types].sort(), ['notice', 'text', 'thinking', 'tool'])
-  assert.equal(agentOfKey('other:x'), undefined)
-  assert.equal(agentOfKey('codex'), undefined)
 })

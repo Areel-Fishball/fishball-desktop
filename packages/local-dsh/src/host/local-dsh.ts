@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Problem, Status, Step } from '../contract.ts'
 import type { Child, ChildOptions } from './child.ts'
+import { agentsFolder } from './external-agents.ts'
 import type { Models } from './models.ts'
 
 /** One DSH in fishball-core's list, as far as it is read here. */
@@ -33,6 +34,9 @@ export interface Targets {
    */
   open(targetId: string, endpointEpoch: string): Promise<{ ok: boolean, code?: string }>
   close(targetId: string): void
+  /** Its external agents, as its connector tells them. `offered` beside a `version`: the plugin there is older than the one tested with this DSH. */
+  agents(targetId: string): Promise<{ ok: boolean, version?: string, offered?: string }>
+  installAgents(targetId: string): Promise<{ ok: boolean, code?: string }>
 }
 /** Fishball's credentials: references, which are for writing, and the records of its plugins. */
 export interface Secrets {
@@ -271,7 +275,8 @@ export class LocalDsh {
     mkdirSync(this.#home, { recursive: true, mode: 0o700 })
 
     this.#step('start', signal)
-    const child = this.#options.spawn({ entry: this.#options.entry, home: this.#home, port, log: join(this.#home, 'host.log') })
+    const env = { ...process.env, ...agentsFolder(this.#home, process.env, this.#options.log) }
+    const child = this.#options.spawn({ entry: this.#options.entry, home: this.#home, port, log: join(this.#home, 'host.log'), env })
     this.#child = child
     void child.gone.then(() => this.#shut(child))
     void child.ended.then((how) => {
@@ -314,6 +319,16 @@ export class LocalDsh {
     this.#again.ms = this.#limits.againMs
     this.#status = { state: 'running' }
     this.#keep()
+    void this.#agentsFollow(target.targetId).catch((error) => { this.#options.log(`its external agents were not looked at: ${error.message}`) })
+  }
+
+  /**
+   * A new kernel brings another DSH, which was tested with another version of the plugin for external agents. The user never chose this DSH's version,
+   * so the plugin follows it here, at the start, before any work runs. One that is not installed stays so, and a newer one is left alone.
+   */
+  async #agentsFollow(targetId: string): Promise<void> {
+    const { version, offered } = await this.#options.targets.agents(targetId)
+    if (version !== undefined && offered !== undefined) await this.#options.targets.installAgents(targetId)
   }
 
   async #within<T>(work: Promise<T>, ms: number, signal: AbortSignal, late: () => Error): Promise<T> {

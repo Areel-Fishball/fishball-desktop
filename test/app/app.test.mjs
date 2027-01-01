@@ -1,5 +1,5 @@
 /**
- * The packaged app: branding, the viewer, hostile content and links, in its own window. Needs `npm run package:mac`.
+ * The packaged app: branding and links, in its own window. Needs `npm run package:mac`.
  * It files no Fishball card, so macOS is never asked about notifications.
  */
 import assert from 'node:assert/strict'
@@ -10,9 +10,6 @@ import { describe, test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { startApp } from '../../packages/fishball-notifications/test/real-app.mjs'
 import { button, skipGuide, startRecordingProxy, tag } from '../../packages/generic/test/browser/harness.mjs'
-import { MockRoutes } from '../../packages/local-agents/test/browser/harness.mjs'
-import { addHostileSession, readHostileSession } from '../../packages/local-agents/test/browser/hostile.mjs'
-import { readEveryAgent, viewerOf } from '../viewer.mjs'
 
 const PRODUCT = 'Fishball Desktop'
 const UPSTREAM = 'DeepSeek Harness'
@@ -63,7 +60,7 @@ async function openApp(t, options) {
   await skipGuide(page)
   await page.locator('[data-fishball-guide-phase]').waitFor({ state: 'detached' })
   return {
-    app, context, page, origin, outside, errors, dshHosts: proxy.hosts, connections: () => connections,
+    app, page, origin, outside, errors, dshHosts: proxy.hosts, connections: () => connections,
     resize: (width, height) => app.inMain(`electron.BrowserWindow.getAllWindows()[0].setContentSize(${width}, ${height})`),
     shot: async (name) => { if (SCREENSHOTS) await page.screenshot({ path: join(SCREENSHOTS, `app-${name}.png`) }) },
   }
@@ -126,7 +123,6 @@ describe('the packaged app', { concurrency: 2 }, () => {
     assert.ok(dshHosts.includes('api.deepseek.com'), 'DeepSeek is back')
     await enabled.click()
     await page.waitForFunction((name) => document.title.endsWith(name), PRODUCT)
-    await readEveryAgent(page)
     assert.deepEqual(errors, [])
   })
 
@@ -137,36 +133,18 @@ describe('the packaged app', { concurrency: 2 }, () => {
     assert.deepEqual([opened.dshHosts, opened.outside, opened.connections()], [[], [], 0])
   })
 
-  test('the viewer: every agent, hostile content, remote images and links', async (t) => {
-    const opened = await openApp(t)
-    const { app, context, page, origin, outside, errors, connections, shot } = opened
-    await readEveryAgent(page)
-    await shot('viewer')
+  test('links: the system browser gets web links only, and a script opens nothing', async (t) => {
+    const { app, page, origin, errors, connections } = await openApp(t)
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:200px auto auto 400px;z-index:99999;background:white">
+      <a href="vscode://evil.test/run" target="_blank" rel="noopener noreferrer">app</a> <a href="https://evil.test/click" target="_blank" rel="noopener noreferrer">web</a></div>`))
 
-    // The real files stay out of this part: the page's three calls go to a mock.
-    const routes = await new MockRoutes().start()
-    t.after(() => routes.stop())
-    addHostileSession(routes)
-    await context.route(`${origin}/api/local-agents/**`, (route) => {
-      const url = new URL(route.request().url())
-      return route.continue({ url: `http://127.0.0.1:${routes.port}${url.pathname}${url.search}` })
-    })
-    await page.reload()
-    await page.locator('[data-composer-input]').first().waitFor()
-    await button(page, 'Local Agents').click()
-    const panel = viewerOf(page)
-    outside.length = 0
-    await readHostileSession({ page, panel, routes, shot })
-    assert.deepEqual(outside, [], 'the page asked for nothing outside')
-    assert.equal(connections(), 0, 'nothing reached the network')
-
-    // Links: the system browser gets web links, once for each click. Its last step is replaced here.
+    // The last step of opening one is replaced here.
     await app.inMain('globalThis.opened = []; electron.shell.openExternal = async (url) => { opened.push(url) }')
     const links = () => app.inMain('return globalThis.opened')
-    await panel.getByRole('link', { name: 'app' }).first().click()
+    await page.getByRole('link', { name: 'app', exact: true }).click()
     await page.waitForTimeout(300)
     assert.deepEqual(await links(), [], 'an app link does nothing')
-    await panel.getByRole('link', { name: 'web', exact: true }).first().click()
+    await page.getByRole('link', { name: 'web', exact: true }).click()
     await page.waitForTimeout(500)
     assert.deepEqual(await links(), ['https://evil.test/click'])
     await page.evaluate(() => { window.open('https://evil.test/scripted'); location.href = 'https://evil.test/moved' })

@@ -60,9 +60,7 @@ export async function checkTitlebar(page, settle) {
   const layouts = [
     // Fishball opens it in a new profile, and it covers everything else.
     ['first-run guide', undefined],
-    ['Local Agents', button('Local Agents'), query('[data-fishball-guide-skip]')],
-    ['Plugins', button('Plugins')],
-    ['session', query('[data-fishball-local-agents] .fla-row'), button('Local Agents')],
+    ['Plugins', button('Plugins'), query('[data-fishball-guide-skip]')],
     ['icon rail', query('[data-sidebar-toggle]')],
     ['full sidebar', query('[data-sidebar-toggle]')],
     ['right panel', query('[data-sidebar-right-expand]'), button('Everything')],
@@ -71,8 +69,6 @@ export async function checkTitlebar(page, settle) {
     ['narrow window', undefined],
     ['narrow window, drawer', query('[data-sidebar-opener]')],
     ['narrow window, Plugins', button('Plugins')],
-    ['narrow window, Local Agents', button('Local Agents'), query('[data-sidebar-opener]')],
-    ['narrow window, session', query('[data-fishball-local-agents] .fla-row')],
     ['settings', button('Settings')],
   ]
   const failures = []
