@@ -41,12 +41,12 @@ export function openLog(file) {
 const ALMOST_FULL = 10 * 2 ** 20
 
 /**
- * What the user is told when Fishball cannot run, and the buttons: quit, show the log, download Fishball again.
+ * What the user is told when Fishball cannot run, and the buttons: quit, show the log, download Fishball again, and for a test version the way back to the release.
  * @param {Error} error
- * @param {{ logFile: string, free: number, isChinese?: boolean }} about `free`: bytes on the disk with the data
+ * @param {{ logFile: string, free: number, isChinese?: boolean, isTest?: boolean }} about `free`: bytes on the disk with the data. `isTest`: a test version runs
  */
-export function failureText(error, { logFile, free, isChinese = false }) {
-  const buttons = isChinese ? ['退出', '退出并显示日志', '重新下载'] : ['Quit', 'Quit and Show Log', 'Download Again']
+export function failureText(error, { logFile, free, isChinese = false, isTest = false }) {
+  const buttons = isChinese ? ['退出', '退出并显示日志', '重新下载', ...isTest ? ['换回正式版'] : []] : ['Quit', 'Quit and Show Log', 'Download Again', ...isTest ? ['Return to the Release'] : []]
   // An error with a code says itself what is wrong. A host that has just ended does not, and then a full disk is the likely reason, not a certain one.
   const isSure = isDiskFull(error)
   if (isSure || (error.code === undefined && free < ALMOST_FULL)) {

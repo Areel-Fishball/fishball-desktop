@@ -5,16 +5,21 @@
  *   update   a newer kernel or core than the one that runs. Only the newest, as there is one that works
  *   first    any, because there is none on this computer: the newest, or else with the core or the kernel before it
  *   again    the same, and not one that is already there: the user wants it downloaded once more
+ *
+ * With `builds` it takes test versions from GitHub in place of releases, see test-version.mjs. There is only ever one of them.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statfsSync } from 'node:fs'
 import { setPriority } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { checkKernel } from './check.mjs'
 import { fetchCore, fetchKernel, installKernel, tidyCache } from './installer.mjs'
 import { appPaths } from './paths.mjs'
 import { fileTrouble } from './platform.mjs'
 import { dataRuntime, findRuntime, markVerified, nextRuntime, PARTIAL, publish, readFailed, setCurrent, setFailed } from './runtimes.mjs'
-import { CORE, isAsNew, isNewer, KERNEL, partsOf, selectPairs, UnfitKernel } from './versions.mjs'
+import { currentTestBuild } from './test-builds.mjs'
+import { dataFor, sizeOfData } from './test-version.mjs'
+import { CORE, isAsNew, isNewer, isTest, KERNEL, NeedsNewerApp, pairId, partsOf, selectPairs, UnfitKernel } from './versions.mjs'
 
 /** npm answers quickly or not at all. */
 const ANSWER_TIMEOUT_MS = 20_000
@@ -27,7 +32,8 @@ const MARGIN_BYTES = 0.5e9
 /** Trouble with the packages themselves, so another download would end the same way. */
 const PACKAGE_ERRORS = new Set(['EINTEGRITY', 'E404', 'EALLOWGIT', 'EALLOWREMOTE', 'EALLOWFILE', 'EALLOWDIRECTORY'])
 
-const { app, registry, active, build, mode, force } = JSON.parse(process.env.FISHBALL_UPDATE)
+/** `changesMs`: GitHub puts up the files of a new test build one after the other, and this is how long that may take. */
+const { app, registry, builds, active, build, mode, force, changesMs = 60_000 } = JSON.parse(process.env.FISHBALL_UPDATE)
 const paths = appPaths()
 const log = (text) => console.log(`${new Date().toISOString()} ${text}`)
 /** Without the app nobody is there to hear it. */
@@ -76,7 +82,9 @@ async function stage(id, dists) {
     needSpace(KERNEL_BYTES + MARGIN_BYTES, id)
     const { lock, sizes = UNKNOWN, cached } = await fetchKernel({ folder, version: kernel, dist: dists.kernel, registry, cache })
     await fetchCore({ folder, version: core, dist: dists.core, registry, cache })
-    needSpace(sizes.installed + Math.max(0, sizes.download - cached) + MARGIN_BYTES, id)
+    // The first start of a test version makes a copy of the data.
+    const copy = isTest(id) && !isTest(dataRuntime(paths)) ? await sizeOfData(paths) : 0
+    needSpace(sizes.installed + Math.max(0, sizes.download - cached) + copy + MARGIN_BYTES, id)
     const total = sizes.download
     await installKernel({ folder, lock, registry, cache, log, onProgress: (done) => tell({ kind: 'downloading', version: id, done: Math.min(done, total), total }) })
     log('installed')
@@ -91,13 +99,13 @@ async function stage(id, dists) {
   }
 }
 
-/** @returns {Promise<{ kind: 'unfit' | 'package', version: string } | undefined>} what is wrong with this kernel */
+/** @returns {Promise<{ kind: 'unfit' | 'shell' | 'package', version: string } | undefined>} what is wrong with this kernel */
 async function prepare(version, dists) {
   try {
     const ready = mode !== 'again' && findRuntime(paths, version)
     if (ready) { tell({ kind: 'checking', version }); await check(ready.folder) } else await stage(version, dists)
   } catch (error) {
-    const reason = error instanceof UnfitKernel ? 'unfit' : PACKAGE_ERRORS.has(error.code) ? 'package' : undefined
+    const reason = error instanceof NeedsNewerApp ? 'shell' : error instanceof UnfitKernel ? 'unfit' : PACKAGE_ERRORS.has(error.code) ? 'package' : undefined
     if (!reason || stopping) throw error
     log(`${version}: ${error.message}`)
     // A new copy of a kernel that is here says nothing about that one, and the user may want to keep it.
@@ -117,15 +125,41 @@ function firstTries(usable) {
   return [newest, ...next.filter(Boolean)]
 }
 
-async function update() {
-  mkdirSync(paths.runtimes, { recursive: true, mode: 0o700 })
+/** What there is to choose from: releases on npm, or the one test version on GitHub. */
+async function offered() {
+  if (builds) {
+    const test = await currentTestBuild(builds)
+    const id = test && pairId(test.core, test.kernel)
+    return { usable: id && isTest(id) ? [id] : [], distsOf: () => test.dists }
+  }
   const [kernels, cores] = await Promise.all([metadata(KERNEL), metadata(CORE)])
   const { usable, shell } = selectPairs(kernels, cores, process.versions.node)
-  const distsOf = (id) => { const { core, kernel } = partsOf(id); return { kernel: kernels.versions[kernel].dist, core: cores.versions[core].dist } }
+  return { usable, shell, distsOf: (id) => { const { core, kernel } = partsOf(id); return { kernel: kernels.versions[kernel].dist, core: cores.versions[core].dist } } }
+}
+
+/** The newest that may take the place of the one that runs. Another test version is always the next one, as a change can also be taken back. */
+function nextOf(usable) {
+  if (isTest(active) !== Boolean(builds)) return usable[0]
+  if (builds) return usable[0] === active ? undefined : usable[0]
+  const version = usable.find((id) => isAsNew(id, active))
+  return version && isNewer(version, active) ? version : undefined
+}
+
+async function update() {
+  mkdirSync(paths.runtimes, { recursive: true, mode: 0o700 })
+  const offer = await offered()
+  const { shell, distsOf } = offer
+  // A kernel that is older than the user's data may not be able to read it.
+  const usable = offer.usable.filter((id) => dataFor(paths, id))
+  const none = () => ({ kind: builds ? 'none' : 'unread' })
   const failed = readFailed(paths, build)
   if (mode === 'update') {
-    const version = usable.find((id) => isAsNew(id, active))
-    if (!version || !isNewer(version, active)) return shell ? { kind: 'shell', version: shell } : { kind: 'current' }
+    const version = nextOf(usable)
+    if (!version) {
+      if (shell) return { kind: 'shell', version: shell }
+      if (usable.length === 0 && (builds || isTest(active))) return none()
+      return { kind: 'current' }
+    }
     if (nextRuntime(paths) === version && findRuntime(paths, version) && !failed[version]) return { kind: 'staged', version, known: true }
     if (failed[version] && !force) return { kind: failed[version].reason, version, known: true }
     tell({ kind: 'staging', version })
@@ -137,11 +171,10 @@ async function update() {
 
   // Left over from a download that was cut short. Nothing else runs now.
   for (const name of readdirSync(paths.runtimes)) if (name.startsWith(PARTIAL)) rmSync(join(paths.runtimes, name), { recursive: true, force: true, maxRetries: 5 })
-  // A kernel that is older than the user's data may not be able to read it.
-  const data = dataRuntime(paths)
-  const candidates = firstTries(usable.filter((id) => !data || isAsNew(id, data)))
+  const candidates = firstTries(usable)
   if (candidates.length === 0) {
     if (shell) return { kind: 'shell', version: shell }
+    if (builds || offer.usable.length > 0) return none()
     throw new Error(`npm has no ${CORE} and ${KERNEL} that go together and can be used here`)
   }
   const open = force ? candidates : candidates.filter((version) => !failed[version])
@@ -157,7 +190,17 @@ async function update() {
   return trouble
 }
 
-const result = await update().catch((error) => {
+/** In the middle of a change the hash does not fit the file, or the file is not there. Then the build is asked for once more, a minute later. */
+async function updateOnce() {
+  const result = await update()
+  if (!builds || result.kind !== 'package' || result.known) return result
+  setFailed(paths, build, result.version, undefined)
+  log('the test version is being replaced; trying again')
+  await sleep(changesMs)
+  return update()
+}
+
+const result = await updateOnce().catch((error) => {
   if (error instanceof Result) return error.status
   log(error.cause ? `${error.message}: ${error.cause.message ?? error.cause}` : error.stack)
   return { kind: fileTrouble(error) ?? 'error', folder: paths.root }

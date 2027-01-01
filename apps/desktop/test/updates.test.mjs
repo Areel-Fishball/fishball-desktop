@@ -436,6 +436,8 @@ test('every result has a text in both languages', () => {
   const kinds = ['current', 'staging', 'staged', 'shell', 'unfit', 'package', 'space', 'folder', 'error']
   for (const language of ['en-US', 'zh-CN']) for (const kind of kinds) assert.ok(statusText(textsFor(language), { kind, version: '2.0.0' }).length > 5)
   assert.equal(statusText(textsFor('en'), { kind: 'unfit' }), 'New Fishball version requires a newer Fishball Desktop app')
+  for (const language of ['en-US', 'zh-CN']) for (const kind of ['none', 'unread', 'stagedBack']) assert.ok(statusText(textsFor(language), { kind, version: '2.0.0', time: 0 }).length >= 5)
+  assert.equal(statusText(textsFor('zh'), { kind: 'unfit', version: '2.0.0-staging.1.aaaaaaa_2.0.0-staging.1.bbbbbbb' }), '测试版检查失败', 'the app is not to blame')
   assert.match(statusText(textsFor('zh-Hans'), { kind: 'staged', version: '2.0.0' }), /准备好/)
   assert.equal(textsFor('fr'), textsFor('en'))
 })
@@ -452,6 +454,10 @@ test('the download page says what is going on, and what can be done', () => {
   assert.equal(show({ kind: 'space' })[1], '请腾出一些空间再试', 'it became full on the way')
   for (const kind of ['unfit', 'package']) assert.deepEqual(show({ kind, version: '1.5.0' }), ['当前版本错误', 'Fishball 1.5.0 没通过检查', undefined, 'log retry'])
   assert.deepEqual(show({ kind: 'shell' }).at(-1), 'quit')
+  // While test versions are on, there is always the way back to the release.
+  for (const kind of ['error', 'offline', 'none', 'unfit', 'space', 'folder']) assert.match(show({ kind, test: true, version: '1.5.0' }).at(-1), /release/, kind)
+  assert.equal(show({ kind: 'error', test: true })[1], '暂时无法连接 GitHub')
+  assert.equal(show({ kind: 'shell', test: true }).at(-1), 'release quit app')
   // Downloaded once more, while there is one that works.
   for (const kind of ['downloading', 'offline', 'error', 'space', 'folder', 'unfit', 'shell']) assert.match(show({ kind, version: '1.5.0', done: 0, total: 1 }, { canKeep: true }).at(-1), /^keep/, kind)
   assert.equal(pageFor({ kind: 'preparing' }, { language: 'fr' }).title, 'Downloading Fishball')

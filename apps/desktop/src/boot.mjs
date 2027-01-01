@@ -1,5 +1,6 @@
 /** Starts the kernel on this computer, and once more without the user's plugins when an update cannot be opened. No Electron API here. */
 import { chooseKernel, isReady, markReady, useKernel } from './runtimes.mjs'
+import { prepareData } from './test-version.mjs'
 
 /**
  * After a download, until the kernel has been opened with all plugins, a start that fails is tried again without the user's plugins.
@@ -15,6 +16,7 @@ import { chooseKernel, isReady, markReady, useKernel } from './runtimes.mjs'
 export async function startKernel({ paths, build, start, open, hasPlugins, isQuitting, log = console.error }) {
   const kernel = chooseKernel(paths, build)
   if (!kernel) throw new Error('There is no Fishball on this computer that works with this app.')
+  await prepareData(paths, kernel.id)
   // Before the host runs, as it can change the data and then fail.
   useKernel(paths, kernel)
   const isNew = !isReady(paths)

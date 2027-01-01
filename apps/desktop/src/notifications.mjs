@@ -1,6 +1,6 @@
 /** Native notifications for Fishball cards. Electron's API comes in as an argument, so this can be tested with plain Node. */
 import { fileURLToPath } from 'node:url'
-import { isHostPage } from './navigation.mjs'
+import { isOwnPage } from './navigation.mjs'
 
 export const NOTIFICATION_PRELOAD = fileURLToPath(new URL('preload.cjs', import.meta.url))
 
@@ -35,9 +35,7 @@ export function installNotifications({ electron: { app, ipcMain, Notification },
   let pending
   const watched = new WeakSet()
 
-  /** The host's page in the window itself, not a document shown inside it. */
-  const isOwnPage = ({ sender, senderFrame }) => senderFrame !== null && sender === getWindow()?.webContents
-    && senderFrame === sender.mainFrame && isHostPage(senderFrame.url, getOrigin())
+  const isOwn = (event) => isOwnPage(event, getWindow(), getOrigin())
 
   function deliver() {
     if (!pending || !listener || listener.isDestroyed()) return
@@ -53,7 +51,7 @@ export function installNotifications({ electron: { app, ipcMain, Notification },
   }
 
   ipcMain.handle('fishball:notify-card', (event, payload) => {
-    const card = isOwnPage(event) ? readCard(payload) : undefined
+    const card = isOwn(event) ? readCard(payload) : undefined
     if (!card || !Notification.isSupported()) return false
     const { id, projectId, title, body } = card
     const notification = new Notification({ id, title, body })
@@ -68,7 +66,7 @@ export function installNotifications({ electron: { app, ipcMain, Notification },
   })
 
   ipcMain.on('fishball:notification-listener', (event) => {
-    if (!isOwnPage(event)) return
+    if (!isOwn(event)) return
     const page = event.sender
     if (!watched.has(page)) {
       watched.add(page)

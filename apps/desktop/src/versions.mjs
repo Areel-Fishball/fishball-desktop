@@ -10,11 +10,25 @@ const NEEDS = 'fishball-desktop'
 /** Where the addresses in a kernel's own list lead. */
 export const NPM = 'https://registry.npmjs.org/'
 
+/** Another place to download from is for tests only, so it must be on this computer. */
+export function onThisComputer(override) {
+  const url = URL.parse(override ?? '')
+  return url?.protocol === 'http:' && ['127.0.0.1', '[::1]'].includes(url.hostname) ? `${url.origin}/` : undefined
+}
+
 /** A kernel that this app cannot use, as opposed to a download that was interrupted. Not tried again by itself. */
 export class UnfitKernel extends Error {}
+/** One that needs a newer app. */
+export class NeedsNewerApp extends UnfitKernel {}
 
 /** Exactly as semver writes it, so it is safe in a path. */
 export const isExact = (version) => typeof version === 'string' && version.length <= 64 && semver.valid(version) === version
+
+/** A build of a repository's branch `staging`, from GitHub and never from npm: `1.6.0-staging.<time>.<commits>`. See test-builds.mjs. */
+const TEST_BUILD = /^(\d+\.\d+\.\d+)-staging\.\d+\.([\da-f]+)/
+const isTestVersion = (version) => TEST_BUILD.test(version)
+/** A test build counts as the release that it is to become: for a range, semver puts it below that one. */
+export const asReleased = (version) => TEST_BUILD.exec(version)?.[1] ?? version
 
 /** The interface that a kernel needs, or undefined. */
 const interfaceOf = (manifest) => { const number = Number(manifest?.engines?.[NEEDS]); return Number.isInteger(number) && number > 0 ? number : undefined }
@@ -29,7 +43,7 @@ export const fits = (manifest, node) => interfaceOf(manifest) === INTERFACE
  */
 export function goTogether(core, kernel, node) {
   const wants = core?.engines ?? {}
-  const covers = (range, version, options) => typeof range === 'string' && Boolean(semver.validRange(range)) && isExact(version) && semver.satisfies(version, range, options)
+  const covers = (range, version, options) => typeof range === 'string' && Boolean(semver.validRange(range)) && isExact(version) && semver.satisfies(asReleased(version), range, options)
   return covers(kernel?.engines?.[CORE], core?.version)
     // As DSH itself decides it.
     && covers(wants.dsh, kernel.dependencies?.[DSH], { includePrerelease: true })
@@ -47,15 +61,26 @@ export function partsOf(id) {
   const [core, kernel = core, ...more] = id.split('_')
   return more.length === 0 && isExact(core) && isExact(kernel) ? { core, kernel } : undefined
 }
-/** What people read. */
+/** Whether it is a test version. The core and the kernel of one pair always come from the same place. */
+export const isTest = (id) => { const parts = partsOf(id); return parts !== undefined && isTestVersion(parts.core) && isTestVersion(parts.kernel) }
+/** What people read. A test version is named by the commits that it was built from. */
 export function nameOf(id, isChinese = false) {
   const { core, kernel } = partsOf(id)
+  if (isTest(id)) {
+    const [[, version, commit], [, , kernelCommit]] = [TEST_BUILD.exec(core), TEST_BUILD.exec(kernel)]
+    return isChinese ? `${version} 测试版 ${commit}（内核 ${kernelCommit}）` : `${version} test version ${commit} (kernel ${kernelCommit})`
+  }
   return core === kernel ? core : isChinese ? `${core}（内核 ${kernel}）` : `${core} (kernel ${kernel})`
 }
 /** Neither its core nor its kernel is older, so it can read what the other has written. */
 export function isAsNew(id, than) {
   const [a, b] = [partsOf(id), partsOf(than)]
   return semver.gte(a.core, b.core) && semver.gte(a.kernel, b.kernel)
+}
+/** The same by their release numbers alone: a test version is as new as the release that it is to become. */
+export function hasSameOrHigherNumbers(id, than) {
+  const [a, b] = [partsOf(id), partsOf(than)].map(({ core, kernel }) => pairId(asReleased(core), asReleased(kernel)))
+  return isAsNew(a, b)
 }
 export const isNewer = (id, than) => isAsNew(id, than) && !isAsNew(than, id)
 /** The newest kernel first, and with it the newest core. */

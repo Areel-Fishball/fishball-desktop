@@ -50,6 +50,17 @@ Windows: Settings > Apps > Installed apps. Linux: `sudo apt remove fishball-desk
 
 Delete that folder to remove them too.
 
+## Test versions
+
+For trying what comes next, before it is released. Switch on **Developer Options** in Settings > General, or in the menu under Fishball, and restart when the app says that the version is ready. Switch it off to go back.
+
+- Your data goes along. The app first keeps a copy. If you go back to a release that is older than the test version, you get your data as it was before, and what the test version had is kept for the next time.
+- New builds come by themselves, as updates do. The name of the window and a tag beside the logo say that a test version runs.
+- If a test version does not start, the message has a button that brings back the release.
+- Rarely a test version needs a newer app. The [test version of the app](../../releases/tag/staging-build) is there for Linux and Windows. It is not signed.
+
+These versions are built from the branch `staging` and can be broken.
+
 ## Build it
 
 ```bash

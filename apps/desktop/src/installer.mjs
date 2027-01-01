@@ -9,7 +9,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { renameWithRetry } from './platform.mjs'
 import { readJson } from './runtimes.mjs'
-import { CORE, differences, fits, goTogether, KERNEL, lockProblems, UnfitKernel } from './versions.mjs'
+import { CORE, differences, fits, goTogether, KERNEL, lockProblems, NeedsNewerApp, UnfitKernel } from './versions.mjs'
 
 /** npm's own lockfiles have other names in a package, and its library does not follow those. */
 const LOCK = 'kernel-lock.json'
@@ -44,7 +44,8 @@ function downloaded(cache, files) {
 async function fetchPackage({ name, version, dist, folder, registry, cache }) {
   if (!/^sha512-/.test(dist?.integrity ?? '')) throw new UnfitKernel(`${name} has no strong hash`)
   mkdirSync(cache, { recursive: true, mode: 0o700 })
-  await library().pacote.extract(`${registry}${name}/-/${name}-${version}.tgz`, folder, { registry, cache, integrity: dist.integrity, replaceRegistryHost: 'never', ...NETWORK })
+  // A test version has an address of its own, where the file is another one after each build. So what was kept for that address counts for nothing.
+  await library().pacote.extract(dist.url ?? `${registry}${name}/-/${name}-${version}.tgz`, folder, { registry, cache, integrity: dist.integrity, replaceRegistryHost: 'never', ...NETWORK, ...dist.url && { preferOffline: false, preferOnline: true } })
   const manifest = readJson(join(folder, 'package.json'))
   if (manifest?.name !== name || manifest.version !== version) throw new UnfitKernel(`the package is not the ${name} that npm announced`)
   return manifest
@@ -54,14 +55,14 @@ async function fetchPackage({ name, version, dist, folder, registry, cache }) {
  * Downloads and unpacks the kernel package itself, about 4 MB, and reads what belongs to it.
  * @param {object} options
  * @param {string} options.folder a new, empty folder
- * @param {{ integrity: string }} options.dist what npm says about the package
+ * @param {{ integrity: string, url?: string }} options.dist what npm says about the package, or GitHub about a test version
  * @param {string} options.registry with a slash at the end
  * @param {string} options.cache stays when this is cut short, so that the next try goes on with what is there
  * @returns {Promise<{ lock: any, sizes?: { download: number, installed: number }, cached: number }>}
  */
 export async function fetchKernel({ folder, version, dist, registry, cache, node = process.versions.node }) {
   const manifest = await fetchPackage({ name: KERNEL, version, dist, folder, registry, cache })
-  if (!fits(manifest, node)) throw new UnfitKernel('the package is not the kernel that npm announced')
+  if (!fits(manifest, node)) throw new NeedsNewerApp('the kernel is for another app')
   const lock = readJson(join(folder, LOCK))
   const problems = lockProblems(lock)
   if (problems.length > 0) throw new UnfitKernel(problems.slice(0, 5).join(', '))

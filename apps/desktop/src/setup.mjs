@@ -5,6 +5,8 @@
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { askPage } from './navigation.mjs'
+import { APP_PAGE } from './test-builds.mjs'
+import { setWantsTest, wantsTest } from './test-version.mjs'
 import { nameOf } from './versions.mjs'
 import { startWorker } from './worker.mjs'
 
@@ -21,35 +23,39 @@ const TEXTS = {
     downloading: ['Downloading Fishball', ({ done, total }) => `${megabytes(done)} of ${megabytes(total)} MB`],
     checking: ['Installing and checking', ({ version }) => `Fishball ${nameOf(version)}`],
     offline: ['Connection lost', () => 'The first start needs the internet. It goes on by itself once you are connected.'],
-    error: ['Download paused', () => 'npm cannot be reached right now.'],
+    error: ['Download paused', ({ test }) => `${test ? 'GitHub' : 'npm'} cannot be reached right now.`],
     space: ['Not enough disk space left', ({ needed, free }) => (needed ? `It needs ${gigabytes(needed)} GB, and only ${gigabytes(free)} GB is free.` : 'Free some space and try again.')],
     folder: ['The folder for its data cannot be used', ({ folder }) => `Fishball cannot write to ${folder}. Check its permissions and try again.`],
     unfit: ['Problem with this version', ({ version }) => `Fishball ${nameOf(version)} did not pass its checks.`],
+    none: ['No test version', () => ''],
+    unread: ['Release too old', () => 'The data here is from a newer version.'],
     shell: ['This app is too old', () => 'The newest Fishball needs a newer version of this app. Please download the app again.'],
     done: ['Download complete', () => ''],
-    quit: 'Quit', retry: 'Try Again', log: 'Show Log', keep: 'Keep the Current One',
+    quit: 'Quit', retry: 'Try Again', log: 'Show Log', keep: 'Keep the Current One', release: 'Return to the Release', app: 'Open Download Page',
   },
   zh: {
     preparing: ['正在下载 Fishball', () => '正在查找最新版本…'],
     downloading: ['正在下载 Fishball', ({ done, total }) => `${megabytes(done)} / ${megabytes(total)} MB`],
     checking: ['正在安装和检查', ({ version }) => `Fishball ${nameOf(version, true)}`],
     offline: ['网络中断', () => '第一次打开要联网下载，连上后会自动继续'],
-    error: ['下载暂停', () => '暂时无法连接 npm'],
+    error: ['下载暂停', ({ test }) => `暂时无法连接 ${test ? 'GitHub' : 'npm'}`],
     space: ['磁盘剩余空间不足', ({ needed, free }) => (needed ? `需要 ${gigabytes(needed)} GB，现在只剩 ${gigabytes(free)} GB` : '请腾出一些空间再试')],
     folder: ['数据文件夹用不了', ({ folder }) => `没法写入 ${folder}，请检查它的权限再试`],
     unfit: ['当前版本错误', ({ version }) => `Fishball ${nameOf(version, true)} 没通过检查`],
+    none: ['暂无测试版', () => ''],
+    unread: ['正式版过旧', () => '现有数据来自更新的版本'],
     shell: ['需要更新 app', () => '最新的 Fishball 需要新版的 app，请重新下载 app'],
     done: ['下载好了', () => ''],
-    quit: '退出', retry: '重试', log: '打开日志', keep: '继续用现有的',
+    quit: '退出', retry: '重试', log: '打开日志', keep: '继续用现有的', release: '换回正式版', app: '打开下载页',
   },
 }
 
 /** What the eye of the mark does for each kind: it looks around while something happens, rests while it is paused, and is a cross when it cannot go on. */
-const EYES = { preparing: 'look', downloading: 'look', checking: 'look', error: 'open', offline: 'x', unfit: 'x', space: 'x', folder: 'x', shell: 'x', done: 'smile' }
+const EYES = { preparing: 'look', downloading: 'look', checking: 'look', error: 'open', offline: 'x', unfit: 'x', space: 'x', folder: 'x', none: 'x', unread: 'x', shell: 'x', done: 'smile' }
 
 /**
  * What the page shows for a status of the update process.
- * @param {any} status `value`: how far the download was, from 0 to 1
+ * @param {any} status `value`: how far the download was, from 0 to 1. `test`: it is for a test version
  * @param {{ language: string, canKeep: boolean }} options
  */
 export function pageFor(status, { language, canKeep = false }) {
@@ -62,9 +68,11 @@ export function pageFor(status, { language, canKeep = false }) {
   const buttons = {
     preparing: [leave], downloading: [leave], checking: [], done: [],
     offline: [button('retry', 'main')], error: [button('retry', 'main')],
-    space: [button('retry', 'main')], folder: [button('retry', 'main')], unfit: [button('log'), button('retry', 'main')], shell: [button('quit', 'main')],
+    space: [button('retry', 'main')], folder: [button('retry', 'main')], unfit: [button('log'), button('retry', 'main')], none: [button('retry', 'main')], unread: [button('retry', 'main')],
+    shell: [button('quit', status.test ? undefined : 'main'), ...status.test ? [button('app', 'main')] : []],
   }[kind]
   const hasEnded = !['preparing', 'downloading', 'checking', 'done'].includes(kind)
+  if (hasEnded && status.test) buttons.unshift(button('release', 'quiet'))
   return {
     language: lang === 'zh' ? 'zh-CN' : 'en', title, detail: detail(status), eye: EYES[kind],
     value: ['checking', 'done'].includes(kind) ? 1 : ['preparing', 'downloading', 'offline', 'error'].includes(kind) ? status.value ?? 0 : undefined,
@@ -92,7 +100,7 @@ export function createSetup({ electron: { app, net, session, shell }, paths, app
   const isShown = () => view?.webContents.getURL().endsWith('/src/setup.html')
   function draw() {
     if (!isShown()) return
-    void askPage(view, `show(${JSON.stringify(pageFor({ value, ...status }, { language: app.getLocale(), canKeep }))})`)
+    void askPage(view, `show(${JSON.stringify(pageFor({ value, ...status, test: wantsTest(paths) }, { language: app.getLocale(), canKeep }))})`)
   }
   function set(next) {
     status = next
@@ -130,6 +138,8 @@ export function createSetup({ electron: { app, net, session, shell }, paths, app
   const actions = {
     retry: () => run(true),
     quit: () => app.quit(),
+    release: async () => { await worker?.stop(); setWantsTest(paths, false); run(true) },
+    app: () => { shell.openExternal(APP_PAGE).catch(() => {}) },
     log: () => shell.showItemInFolder(paths.updateLog),
     keep: async () => { await worker?.stop(); finish('kept') },
   }
