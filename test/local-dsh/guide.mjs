@@ -123,6 +123,8 @@ try {
   log(`first start to the guide: ${Math.round((Date.now() - began) / 1000)} s`)
   await sleep(1500)
   await w.picture('1-model')
+  // Fishball's own external agents come first.
+  await w.click(GUIDE('next'))
   await w.click(GUIDE('model'))
   await w.click('[role=menuitem]')
   // The fish takes the model's chip first.

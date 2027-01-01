@@ -220,12 +220,14 @@ async function guide() {
   }
   await see(GUIDE('phase', 'open'), 120_000)
   await sleep(1500)
+  // Fishball's own external agents come first; this user has none.
+  await click(GUIDE('next'))
   // The menu names each provider above its models.
   await click(GUIDE('model'))
   await click('[role=menuitem]')
   // The guide goes on once the choice is saved. A slow computer needs a moment for that, so press again, as a user does.
   await waitFor('the step with the local DSH', 60_000, async () => {
-    await app.inPage(`document.querySelector('[data-fishball-guide-step="0"] ${GUIDE('next')}')?.click()`)
+    await app.inPage(`document.querySelector('[data-fishball-guide-step="1"] ${GUIDE('next')}')?.click()`)
     await sleep(1000)
     return app.inPage(`!!document.querySelector('${GUIDE('local', 'absent')}')`)
   })
