@@ -1,5 +1,5 @@
 /**
- * The test release of this repository: a kernel from `staging`, with the connector from the connector's test release, tried with the
+ * The test release of this repository: a kernel from `staging` and the app for Linux and Windows. The kernel is built with the connector from the connector's test release, tried with the
  * fishball-core from Fishball's. Neither is on npm, so scripts/with-packages.mjs stands in for it. In this order, see .github/workflows/staging.yml:
  *
  *   node scripts/pack-staging.mjs fetch <folder> [address]               downloads both and points this checkout at them. Needs no node_modules
@@ -7,12 +7,13 @@
  *   node scripts/with-packages.mjs <folder> node scripts/pack-staging.mjs sync
  *   node scripts/with-packages.mjs <folder> npm ci
  *   npm run package:kernel                                                makes the kernel, installs it as the app does, and checks it
- *   node scripts/pack-staging.mjs pack <folder> <out folder>             gives it the name of a test build
+ *   node scripts/pack-staging.mjs app                                     gives the app the name of a test build; then make its installers
+ *   node scripts/pack-staging.mjs pack <folder> <out folder>             gives the kernel such a name, and puts all files there
  *
- * It changes package.json, versions.json and the lockfile of the checkout that it runs in, so never commit after it.
+ * It changes the manifests and the lockfile of the checkout that it runs in, so never commit after it.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +28,9 @@ const KERNEL = 'fishball-desktop-kernel'
 const SELF = 'fishball-desktop'
 /** Which repository has which package in its test release. */
 const SOURCES = { 'dsh-fishball': CORE, 'dsh-agent-connector': CONNECTOR }
+/** The ends of the installers' names: as they are made, and in the release, where they never change. Only people take them. The Mac app is not among them, see docs/RELEASING.md. */
+const INSTALLERS = { 'fishball-desktop-linux': ['amd64.deb', 'amd64.deb'], 'fishball-desktop-windows': ['test-setup.exe', 'setup.exe'] }
+const APP = 'apps/desktop/package.json'
 const COMMITS = 'commits.json'
 const LOCK = 'package-lock.json'
 
@@ -95,6 +99,23 @@ async function sync() {
   console.log(`${CORE} ${versions.core}, DSH ${versions.dsh}, ${changes.length} changes`)
 }
 
+/** Whoever has the app sees from its name that it is a test build, and the release of that number can take its place. */
+function nameApp() {
+  const manifest = readJson(join(ROOT, APP))
+  manifest.version = stagingVersion(manifest.version, [commitOf(ROOT)])
+  writeJson(join(ROOT, APP), manifest)
+  console.log(manifest.version)
+}
+
+/** Copies the installers of this app version. @returns {Record<string, string>} their new names */
+export function takeInstallers(from, out, version) {
+  return Object.fromEntries(Object.entries(INSTALLERS).map(([name, [made, end]]) => {
+    const file = `${SELF}-${RELEASE.label}-${end}`
+    copyFileSync(join(from, `Fishball-Desktop-${version}-${made}`), join(out, file))
+    return [name, file]
+  }))
+}
+
 async function pack(folder, out) {
   const { kernelFile, packKernel } = await import('./lib/kernel.mjs')
   const pinned = readJson(join(ROOT, 'versions.json'))
@@ -115,7 +136,8 @@ async function pack(folder, out) {
     writeFileSync(join(kernel, 'kernel-lock.json'), JSON.stringify(lock))
     const file = `${KERNEL}-staging.tgz`
     packKernel(kernel, join(out, file))
-    writeRelease(out, { version, commits, files: { [KERNEL]: file } })
+    const installers = takeInstallers(join(ROOT, 'dist'), out, readJson(join(ROOT, APP)).version)
+    writeRelease(out, { version, commits, files: { [KERNEL]: file, ...installers } })
     console.log(`${version}\n${join(out, file)}`)
   } finally { rmSync(scratch, { recursive: true, force: true }) }
 }
@@ -127,6 +149,7 @@ if (import.meta.main) {
   const [mode, folder, other] = process.argv.slice(2)
   if (mode === 'fetch' && folder) await fetchBoth(resolve(folder), other)
   else if (mode === 'sync') await sync()
+  else if (mode === 'app') nameApp()
   else if (mode === 'pack' && folder && other && existsSync(join(folder, COMMITS))) await pack(resolve(folder), resolve(other))
   else { console.error('usage: see the head of scripts/pack-staging.mjs'); process.exitCode = 2 }
 }

@@ -1,4 +1,5 @@
-# The test release: a push to staging builds the kernel with the connector's test release and puts it on GitHub, where the app's developer option takes it.
+# The test release: a push to staging builds the kernel with the connector's test release, and the installers for Linux and Windows, and puts them on GitHub. The app's
+# developer option takes the kernel from there. The Mac app is not built here, because signing needs the owner's certificate.
 # Nothing goes to npm; publish.yml does that, from main only. docs/RELEASING.md, "The test release".
 name: Test release
 on:
@@ -15,11 +16,11 @@ jobs:
     name: Pack staging
     if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: 1 # a kernel needs no Electron
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1 # the installers take their own
     steps:
       - uses: actions/checkout@v6
         with:
@@ -37,6 +38,13 @@ jobs:
           node scripts/with-packages.mjs "$PACKAGES" npm ci --no-audit --no-fund
       - name: Build, and install and check the package as the app does
         run: npm run package:kernel
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
+      - name: The installers, not signed
+        run: |
+          export PATH="$PWD/node_modules/node/bin:$PATH"
+          node scripts/pack-staging.mjs app
+          node scripts/package-linux.mjs
+          node scripts/package-windows.mjs
       - run: node scripts/pack-staging.mjs pack "$RUNNER_TEMP/packages" "$RUNNER_TEMP/release"
       - uses: actions/upload-artifact@v7
         with:

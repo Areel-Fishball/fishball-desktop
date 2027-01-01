@@ -43,8 +43,9 @@ chmodSync(join(root, `opt/${NAME}/chrome-sandbox`), 0o4755)
 
 const bytes = globSync('{opt,usr}/**/*', { cwd: root }).reduce((sum, path) => { const info = lstatSync(join(root, path)); return sum + (info.isFile() ? info.size : 0) }, 0)
 const { author } = JSON.parse(readFileSync(join(ROOT, 'node_modules/fishball-core/package.json'), 'utf8'))
+// With ~ a test version is older than its release for Debian too, so that the release can take its place.
 writeFileSync(join(root, 'DEBIAN/control'), `Package: ${NAME}
-Version: ${version}
+Version: ${version.replace('-', '~')}
 Architecture: amd64
 Maintainer: ${typeof author === 'string' ? author : author?.name ?? 'Arrosin'} <https://github.com/Areel-Fishball/dsh-fishball>
 Installed-Size: ${Math.ceil(bytes / 1024)}

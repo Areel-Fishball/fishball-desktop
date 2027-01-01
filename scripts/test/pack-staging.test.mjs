@@ -1,14 +1,15 @@
 /** The test build of the kernel: what it takes from the other repositories' test releases, and what it goes with. Their GitHub is a server on this machine. */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { CORE, DSH, goTogether } from '../../apps/desktop/src/versions.mjs'
 import { CONNECTOR } from '../lib/connector.mjs'
 import { ROOT } from '../lib/dsh.mjs'
 import { integrityOf } from '../lib/packages.mjs'
-import { fetchTest, pinPackages, testManifest } from '../pack-staging.mjs'
+import { fetchTest, pinPackages, takeInstallers, testManifest } from '../pack-staging.mjs'
 import { RELEASE } from '../staging-release.mjs'
 
 const REPOSITORY = 'dsh-fishball'
@@ -68,6 +69,20 @@ test('a test kernel goes with test cores of its number and the releases after th
   assert.deepEqual(kernel.engines, { ...engines, [CORE]: '>=1.6.0-staging.0 <2.0.0-0' })
   const goes = (core) => goTogether({ version: core, engines: { dsh: '>=0.4.0-rc.1 <0.4.1-0' } }, kernel, '24.22.3')
   assert.deepEqual([TEST_CORE, '1.6.0', '1.7.2', '1.5.9', '2.0.0-rc.1', '2.0.0'].filter(goes), [TEST_CORE, '1.6.0', '1.7.2'])
+})
+
+test('the installers of this app version get names that never change, and one that is missing stops it', (t) => {
+  const from = mkdtempSync(join(tmpdir(), 'fishball-installers-'))
+  t.after(() => rmSync(from, { recursive: true, force: true }))
+  const out = join(from, 'out')
+  mkdirSync(out)
+  const version = '1.6.0-staging.20270102093000.1a2b3c4'
+  for (const name of [`${version}-amd64.deb`, `${version}-test-setup.exe`, '1.6.0-amd64.deb']) writeFileSync(join(from, `Fishball-Desktop-${name}`), name)
+  const files = { 'fishball-desktop-linux': 'fishball-desktop-staging-amd64.deb', 'fishball-desktop-windows': 'fishball-desktop-staging-setup.exe' }
+  assert.deepEqual(takeInstallers(from, out, version), files)
+  assert.deepEqual(readdirSync(out).sort(), Object.values(files).sort())
+  assert.equal(readFileSync(join(out, files['fishball-desktop-linux']), 'utf8'), `${version}-amd64.deb`)
+  assert.throws(() => takeInstallers(from, out, '1.6.1'), /ENOENT/)
 })
 
 test('the workflow runs for staging only, and only the job that installs nothing can write', () => {
