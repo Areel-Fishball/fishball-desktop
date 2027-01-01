@@ -56,6 +56,16 @@ They are written through DSH's own settings, not into `local-dsh.patch.yml`: DSH
 Account logins are not copied, because two programs that renew the same login lock each other out. Without a model that it can use, the installation still finishes, and the guide and the
 settings say so and open its page, where Settings > Models has it.
 
+## External agents
+
+Fishball can install the plugin `dsh-ntr` in it ("Install DSH-NTR", in the guide or in Settings > Fishball > Connections), which runs Codex, Claude Code and others as sessions of
+this DSH. The plugin is then one of the local DSH's own: a new kernel or app leaves it, its settings and its agents alone.
+
+- **Its version follows the kernel's DSH.** The connector knows one tested version for each DSH. When a new kernel finds an older one, `#agentsFollow` in `host/local-dsh.ts` brings it
+  to the tested one, at the start and before any work runs. One that is not installed stays so.
+- **Its list of agents is its own**, `<DSH_HOME>/local-dsh/dsh-ntr` (`DSH_NTR_STATE_DIR`), because the plugin keeps one file for the whole computer, and two DSHs that run at once
+  overwrite each other's. The list that the user has in `~/.dsh/dsh-ntr` already is copied there, as long as there is none (`host/external-agents.ts`).
+
 ## Its sign-in page
 
 The connector shows a sign-in page for approvals on port 47615, which belongs to the user's own DSH. A new local DSH is set to port 0, which means any free one.
