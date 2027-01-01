@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { lstatSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -82,6 +82,43 @@ test('a shipped bundle that the user disabled or removed stays that way', async 
   assert.deepEqual(bundles().slice(-2), ['fishball-new', 'fishball-core'])
 })
 
+test('a bundle that the kernel no longer brings leaves the profile, and the user\'s own plugins stay', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'fishball-profile-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const template = manifest('kernel/profile.json')
+  const earlier = structuredClone(template)
+  earlier.dsh.profile.bundles.splice(-1, 0, 'fishball-old')
+  earlier.dependencies['fishball-old'] = '1.0.0'
+  const start = (version, shipped) => {
+    for (const name of Object.keys(shipped.dependencies)) mkdirSync(join(home, version, name), { recursive: true })
+    return prepareProfile({ boot, dshHome: home, template: shipped, locate: (name) => join(home, version, name) })
+  }
+  const dir = start('v1', earlier)
+  const file = join(dir, 'package.json')
+  const link = join(dir, 'node_modules/fishball-old')
+  const installed = readJson(file)
+  assert.ok(installed.dsh.profile.bundles.includes('fishball-old') && lstatSync(link).isSymbolicLink())
+  installed.dsh.profile.bundles.push('user-plugin')
+  Object.assign(installed.dependencies, { 'user-plugin': '1.0.0', linked: 'link:/elsewhere' })
+
+  const off = structuredClone(installed)
+  off.dsh.profile.bundles = off.dsh.profile.bundles.filter((name) => name !== 'fishball-old')
+  const uninstalled = structuredClone(off)
+  delete uninstalled.dependencies['fishball-old']
+  for (const [state, before] of Object.entries({ on: installed, off, uninstalled })) {
+    start('v1', earlier)
+    writeFileSync(file, JSON.stringify(before))
+    // The app deletes the kernel before this one after an update, or only later.
+    if (state === 'on') rmSync(join(home, 'v1'), { recursive: true })
+    start('v2', template)
+    const after = readJson(file)
+    assert.deepEqual(after.dsh.profile.bundles, [...template.dsh.profile.bundles.slice(0, -1), 'user-plugin', 'fishball-core'], state)
+    assert.deepEqual(Object.keys(after.dependencies).sort(), [...Object.keys(template.dependencies), 'linked', 'user-plugin'].sort(), state)
+    assert.equal(lstatSync(link, { throwIfNoEntry: false }), undefined, state)
+    assert.deepEqual(after.fishballDesktop.seen, template.dsh.profile.bundles, state)
+  }
+})
+
 test('the real DSH home is refused', () => {
   for (const path of ['.dsh', '.dsh/profiles', '.DSH']) assert.throws(() => safeDshHome(join(homedir(), path)), /refusing/)
 })
@@ -91,12 +128,12 @@ test('every pin agrees with versions.json', () => {
   const root = manifest('package.json')
   for (const name of ['@deepseek-ai/dsh', 'fishball-core', 'node']) assert.equal(root.dependencies[name], versions[name])
   assert.equal(manifest('apps/desktop/package.json').devDependencies.electron, versions.electron)
-  for (const file of ['', 'packages/contract/', 'packages/local-agents/', 'packages/generic/', 'apps/desktop/']) {
+  for (const file of ['', 'packages/contract/', 'packages/local-dsh/', 'packages/generic/', 'apps/desktop/']) {
     assert.equal(manifest(`${file}package.json`).version, versions.product)
   }
 
   const core = manifest('node_modules/fishball-core/package.json')
-  for (const plugin of ['local-agents', 'generic']) assert.equal(manifest(`packages/${plugin}/package.json`).engines.dsh, core.engines.dsh)
+  for (const plugin of ['local-dsh', 'generic']) assert.equal(manifest(`packages/${plugin}/package.json`).engines.dsh, core.engines.dsh)
   // Without an override, npm resolves these "*" peers to an old DSH.
   const overrides = root.overrides['fishball-core']
   assert.deepEqual(Object.keys(overrides).sort(), Object.keys(core.peerDependencies).sort())

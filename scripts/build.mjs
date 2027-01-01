@@ -10,7 +10,6 @@ import { copyTools } from './lib/tools.mjs'
 
 const PLUGINS = [
   { name: 'fishball-generic', dir: 'packages/generic' },
-  { name: 'fishball-local-agents', dir: 'packages/local-agents' },
   { name: 'fishball-notifications', dir: 'packages/fishball-notifications' },
   { name: 'fishball-local-dsh', dir: 'packages/local-dsh' },
 ]

@@ -1,7 +1,7 @@
-/** Where the synthetic transcripts live, for adapter tests. */
+/** Where the synthetic transcripts live, for tests that start the app in a home of someone who uses coding agents. */
 import { fileURLToPath } from 'node:url'
 
-/** Laid out like a real home folder: give this path to an adapter as its `home`. */
+/** Laid out like a real home folder. */
 export const FIXTURE_HOME: string = fileURLToPath(new URL('../fixtures/home', import.meta.url))
 
 /** Paths relative to {@link FIXTURE_HOME}. */

@@ -3,8 +3,7 @@
 Fishball as an app of its own, for Windows, Linux and Mac. [中文](README.zh-CN.md)
 
 Fishball is an assistant that keeps many AI sessions in order, so that you do not have to. The app is built on
-[DeepSeek Harness (DSH)](https://www.npmjs.com/package/@deepseek-ai/dsh) and [Fishball](https://github.com/Areel-Fishball/dsh-fishball), works with any model provider, and also shows the sessions of
-the coding agents on your computer (Claude Code, Codex, DSH and Antigravity), read-only.
+[DeepSeek Harness (DSH)](https://www.npmjs.com/package/@deepseek-ai/dsh) and [Fishball](https://github.com/Areel-Fishball/dsh-fishball), and works with any model provider.
 
 ## Download
 

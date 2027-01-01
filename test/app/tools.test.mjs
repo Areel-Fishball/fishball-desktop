@@ -199,7 +199,7 @@ describe('the tools in the app', () => {
     await good(manager(dir, 'add', 'tools-test-plugin'))
     makeOld(dir)
     // What the app adds to the manifest at every start, and pnpm's lockfile does not know.
-    const shipped = ['fishball-core', 'fishball-generic', 'fishball-local-agents', 'fishball-notifications']
+    const shipped = ['fishball-core', 'fishball-generic', 'fishball-local-dsh', 'fishball-notifications']
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
     for (const name of shipped) {
       write(join(temp, 'shipped', name, 'package.json'), { name, version: '1.3.1' })

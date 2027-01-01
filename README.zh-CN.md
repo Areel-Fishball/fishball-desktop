@@ -3,7 +3,7 @@
 鱼丸的独立桌面应用，支持 Windows、Linux 和 Mac。[English](README.md)
 
 鱼丸帮你把很多 AI 会话管起来，省下你自己的精力。它基于 [DeepSeek Harness (DSH)](https://www.npmjs.com/package/@deepseek-ai/dsh) 和 [Fishball](https://github.com/Areel-Fishball/dsh-fishball)，
-可以用任何模型提供商，还能只读地查看这台电脑上编程智能体的会话（Claude Code、Codex、DSH 和 Antigravity）。
+可以用任何模型提供商。
 
 ## 下载
 

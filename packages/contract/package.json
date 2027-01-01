@@ -6,8 +6,6 @@
   "author": "Arrosin",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./sample": "./src/sample.ts",
     "./fixtures": "./src/fixtures.ts"
   }
 }

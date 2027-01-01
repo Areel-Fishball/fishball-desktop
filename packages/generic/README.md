@@ -61,7 +61,7 @@ browser test fails.
 ## Tests
 
 `npm test` runs the fast tests. The browser tests need `npm run build` and Google Chrome, or another Chromium build named
-in `CHROME_PATH`. `npm run test:browser` runs them with the viewer's; `SCREENSHOTS=<dir>` keeps pictures of the logo.
+in `CHROME_PATH`. `npm run test:browser` runs them with those of everything together; `SCREENSHOTS=<dir>` keeps pictures of the logo.
 
 They run DSH in temporary homes against a mock provider, with the plugin on, off and on again. Two proxies record every
 outgoing host and refuse the connection.

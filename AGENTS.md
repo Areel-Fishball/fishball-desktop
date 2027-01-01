@@ -1,6 +1,6 @@
 # Fishball Desktop
 
-An npm overlay on DSH, not a fork: pinned `@deepseek-ai/dsh` and `fishball-core`, four plugins of ours, and a thin
+An npm overlay on DSH, not a fork: pinned `@deepseek-ai/dsh` and `fishball-core`, three plugins of ours, and a thin
 Electron shell. Pins: `versions.json`. Upgrades: `docs/UPGRADE.md`.
 The app has no Fishball or DSH in it: it downloads two npm packages, `fishball-core` and the kernel with DSH. `docs/KERNEL.md` has the interface between them; read it before you
 change `kernel` or `apps/desktop/src`.
@@ -32,13 +32,11 @@ npm run fixtures   # regenerate the synthetic transcripts
 npm scripts use the pinned Node 24.24.0 from `node_modules/.bin`. Your system Node may be too old for DSH, so
 do not call the scripts with it.
 
-Two checks run by hand:
+One check runs by hand:
 
 - `node_modules/.bin/node packages/fishball-notifications/test/real-cards.mjs answered`: notifications in the packaged app. macOS
   asks about notifications once, and quitting before the answer leaves them denied. So run it only on a Mac where that question
   has been answered; without `answered` it refuses. The other tests file no card, so they never cause the question.
-- `node_modules/.bin/node test/browser/real-transcripts.mjs [agent]`: opens this Mac's own sessions in the viewer, under a sandbox
-  that refuses writes to the agent folders. It prints counts only. `SCREENSHOTS=<dir>` keeps pictures of real content: delete them.
 
 ## Windows and Linux
 
@@ -56,9 +54,9 @@ Two checks run by hand:
 
 - Never edit or patch files of DSH or fishball-core.
 - Never write to `~/.dsh`, `~/.claude`, `~/.codex`, `~/.gemini` or Orca's data, and never run DSH against the real home.
-- Never open a SQLite database in an agent folder, not even read-only. Read transcript files only.
+- Never open a SQLite database in an agent folder, not even read-only.
 - Never put real transcript content in the repo, logs or reports. Fixtures are synthetic.
-- Clients send opaque session keys, never paths. Route errors carry no path and no transcript text.
+- Route errors carry no path.
 - No telemetry, licensing, export or sharing.
 - Do not weaken or skip a check to make it pass.
 - A push to `main` publishes the kernel to every user when its version is new, see `docs/RELEASING.md`. Each push to `main` or `staging` needs the owner's own yes.
@@ -68,9 +66,6 @@ Two checks run by hand:
 | Area | Files |
 |---|---|
 | Shell and release | `apps/desktop`, `scripts`, `versions.json`, root `package.json` and lockfile |
-| Claude Code and Codex adapters, index, tail, routes | `packages/local-agents/src/host`, except the two files below |
-| DSH and Antigravity adapters | `packages/local-agents/src/host/adapters/{dsh,antigravity}*.ts` |
-| Viewer UI | `packages/local-agents/src/client` |
 | Branding and onboarding | `packages/generic` |
 | Notifications | `packages/fishball-notifications`, `apps/desktop/src/{notifications.mjs,preload.cjs}` |
 | The local DSH | `packages/local-dsh`, `kernel/local-dsh*`, `test/local-dsh` |
@@ -78,7 +73,7 @@ Two checks run by hand:
 | The kernel package | `kernel`, `scripts/package-kernel.mjs`, `scripts/lib/kernel*.mjs` |
 | Its download and updates in the app | `apps/desktop/src/{boot,check,cover,installer,runtimes,setup,signatures,update-worker,updates,versions,worker}.mjs`, `test/upgrade` |
 | Tests of everything together | `test`, with the shared home, host and browser setup in `test/browser/host.mjs` |
-| Frozen: agree before changing | `packages/contract`, `packages/local-agents/src/host/adapters/registry.ts` |
+| The synthetic home that tests start in | `packages/contract` |
 
 Put each area's tests in its own file under the package's `test` folder.
 

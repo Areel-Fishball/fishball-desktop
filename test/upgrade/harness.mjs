@@ -205,9 +205,9 @@ export async function expectIntact(home, app, projects, report) {
     await app.say()
     await waitFor('the model is asked in the old conversation', () => app.model.requests.slice(before).some((text) => text.includes('Synthetic message')))
   }
-  for (const name of ['fishball-generic', 'fishball-local-agents', 'fishball-notifications', PLUGIN]) assert.ok(report.names.includes(name), `${name} runs`)
+  for (const name of ['fishball-generic', 'fishball-notifications', 'fishball-local-dsh', PLUGIN]) assert.ok(report.names.includes(name), `${name} runs`)
   assert.deepEqual([...report.names, ...report.tools].filter((name) => /(^|[/_-])(cua|computer-use)([/_-]|$)/i.test(name) && !name.endsWith('computer-use-off.mjs')), [], 'computer use is off')
-  assert.equal(await app.inPage(`return (await fetch('/api/local-agents/sessions').then((response) => response.json())).sessions.length > 0`), true, 'Local Agents')
+  assert.equal(await app.inPage(`return (await fetch('/api/fishball-local-dsh')).status`), 200, 'our own route answers')
   assert.match(readFileSync(join(appPaths({ HOME: home }).dshHome, 'profiles/fishball/cordis.patch.yml'), 'utf8'), /a synthetic setting of the user/)
 }
 

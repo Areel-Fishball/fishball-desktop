@@ -49,12 +49,10 @@ const view = (app) => app.inPage(`
 /** Main's row also has the number of open cards, on a line of its own. */
 const press = (app, text) => waitFor(`the button ${text}`, () => app.inPage(`const button = [...document.querySelectorAll('button')].find((item) => item.innerText.trim().split('\\n')[0] === ${JSON.stringify(text)}); button?.click(); return !!button`))
 
-/** The real viewer with a synthetic session open, below the app's own titlebar. */
-async function openViewer(app) {
-  await app.inPage(`[...document.querySelectorAll('button')].find((item) => ['Local Agents', '本地智能体'].includes(item.innerText.trim())).click()`)
-  await waitFor('the session list', () => app.inPage(`return !!document.querySelector('[data-fishball-local-agents] .fla-row')`))
-  await app.inPage(`document.querySelector('[data-fishball-local-agents] .fla-row').click()`)
-  await waitFor('the session', () => app.inPage(`return !!document.querySelector('[data-fla-scroll] article')`))
+/** A page without the conversation and its cards. */
+async function openPlugins(app, text = 'Plugins') {
+  await press(app, text)
+  await waitFor('the Plugins page', async () => !(await view(app)).conversation)
 }
 
 /** One call by Fishball, with its answer. */
@@ -129,8 +127,8 @@ async function cardsAndClicks(log) {
     assert.ok(feedback, JSON.stringify(await seen(app)))
     log('a Task Board review and a Task Board question: 1 each, each with its own project')
 
-    // A session in the viewer, a dialog over it, and the window put away.
-    await openViewer(app)
+    // Another page, a dialog over it, and the window put away.
+    await openPlugins(app)
     await press(app, 'Settings')
     await waitFor('Settings is open', async () => (await view(app)).dialog)
     await inWindow(app, 'window.close()')
@@ -138,13 +136,13 @@ async function cardsAndClicks(log) {
     await click(app, shown.id)
     await waitFor('the window is in front', () => isFront(app))
     await waitFor('the review and its project', async () => { const now = await view(app); return now.card === shown.id && now.project === board.project.id && !now.dialog })
-    log('its click from a hidden window, the viewer with a session and Settings: exact project and card')
+    log('its click from a hidden window, the Plugins page and Settings: exact project and card')
 
     await click(app, feedback.id)
     await waitFor('the question and its project', async () => { const now = await view(app); return now.card === feedback.id && now.project === board.parent.id })
     log('the click on the other one, with the board already open: its own project and card')
 
-    await press(app, 'Local Agents')
+    await openPlugins(app)
     await inWindow(app, 'window.minimize()')
     await waitFor('minimised', () => inWindow(app, 'return window.isMinimized()'))
     await click(app, cardId)
@@ -156,7 +154,7 @@ async function cardsAndClicks(log) {
     await press(app, 'Everything')
     await app.ready()
     await call(app, 'ask_user_withdraw', { cardId: notice.cardId }).catch(async (error) => { console.error(await view(app)); throw error })
-    await press(app, 'Local Agents')
+    await openPlugins(app)
     await click(app, notice.cardId)
     await waitFor('the conversation', async () => (await view(app)).conversation)
     await sleep(500)
@@ -248,10 +246,10 @@ async function restart(log) {
     await expectOne(app, 3)
     assert.deepEqual((await seen(app)).slice(1).map(({ title }) => title).sort(), ['Synthetic parent · 问题: Choice', 'Synthetic project · 复核: Synthetic task'])
     log('Chinese, without fishball-generic: 1 each')
-    await openViewer(app)
+    await openPlugins(app, '插件')
     await click(app, cardId)
     await waitFor('the question', async () => { const now = await view(app); return now.card === cardId && now.conversation })
-    log('a click with a session open in the viewer, without fishball-generic: conversation and card')
+    log('a click on the Plugins page, without fishball-generic: conversation and card')
     await app.inMain(`for (const { id } of seen) electron.Notification.remove(id)`)
     await app.stop({ keep: true })
     app = await startApp({ language: 'zh-CN', home: app.home, bundles: undefined })
@@ -270,7 +268,7 @@ async function byHand(log) {
   try {
     await (await app.connect()).ready()
     await watch(app)
-    await press(app, 'Local Agents')
+    await openPlugins(app)
     await inWindow(app, 'window.close()')
     const board = await fileReview(app)
     await waitFor('both notifications', async () => (await seen(app)).length === 2)

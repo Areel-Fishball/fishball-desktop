@@ -1,7 +1,6 @@
 # Using and fixing the Mac app
 
-A Mac app with Fishball and a read-only viewer for the coding-agent sessions on this computer: Claude Code, Codex, DSH and
-Antigravity. It is built on DeepSeek Harness (DSH) and `fishball-core`, and works with any model provider.
+A Mac app with Fishball. It is built on DeepSeek Harness (DSH) and `fishball-core`, and works with any model provider.
 
 Development: `../AGENTS.md`. What is downloaded, and how: `KERNEL.md`. Upgrades: `UPGRADE.md`.
 
@@ -39,13 +38,13 @@ again. You need no Node, npm or other tools.
 - If that does not help either, a message offers the log and **Download Again**, which also takes a newer version once there is one. Your data stays as it is.
 - **Download Fishball Again…** in the app menu replaces a Fishball that is damaged. Your data is not touched.
 - "New Fishball version requires a newer Fishball Desktop app" means that this app cannot run it. Get a newer app.
-- The app itself is only updated with a new app. Our four plugins come with Fishball.
+- The app itself is only updated with a new app. Our three plugins come with Fishball.
 
 How it works, and what it cannot protect: `KERNEL.md`.
 
 ## Plugins
 
-Our plugins (`fishball-generic`, `fishball-local-agents`, `fishball-notifications`, `fishball-local-dsh`) can each be switched off on the
+Our plugins (`fishball-generic`, `fishball-notifications`, `fishball-local-dsh`) can each be switched off on the
 Plugins page, and on again there. Both survive a restart and an upgrade.
 
 Uninstalling one cannot be undone on that page. To get it back, quit the app and run this in Terminal:
@@ -82,5 +81,3 @@ those of the packages they contain.
 - **Notifications.** macOS asks once, at the first Fishball card. If you decline or quit before answering, they stay off until
   you allow them in System Settings. The app cannot tell that they are off.
 - **Plugins that must be compiled**, and MCP servers in Python, need tools that the app does not bring: see "Built-in tools".
-- **Local Agents** shows sessions and cannot write to them. DSH sessions are read in every compressed format up to v4, not in
-  the uncompressed form that DSH can be configured to write.

@@ -17,7 +17,7 @@ export function apply(ctx) {
     process.send({
       problems: runningProblems({ rows, tools: [...ctx.tools.names().known] }, plugins, dump),
       // An address that needs the login, and what the page must load.
-      route: '/api/local-agents/sessions',
+      route: '/api/fishball-local-dsh',
       page: plugins.map((name) => `${name}/client`),
     })
   }

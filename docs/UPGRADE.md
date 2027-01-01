@@ -38,8 +38,7 @@ Before a fishball-core and its connector are on npm, all of this works with thei
 Any failure means no release. All of this happens on `staging`. Then the connector, `fishball-core` and the kernel go out in this order, each by a merge to `main` of its repository, see `docs/RELEASING.md`. A new app comes after the kernel that it needs. Three checks cover things of ours that rest on DSH internals, which can change without a
 version telling us, so never leave them out:
 
-- `npm run test:browser`: the viewer blocks remote images by relying on how DSH renders Markdown, and
-  `fishball-generic` wraps a private method of DSH's locale service. `smoke:app` repeats the hostile session in the app.
+- `npm run test:browser`: `fishball-generic` wraps a private method of DSH's locale service.
 - `real-cards.mjs`: a click on a notification presses `fishball-core`'s buttons, found by their `data-fishball-*`
   attributes. It sends real notifications. Run it only on a Mac where macOS has already asked whether
   Fishball Desktop may send them and got an answer; otherwise it leaves them denied there.
@@ -75,7 +74,8 @@ it at its own packages, so it can be moved or replaced. The user's settings, ext
 
 `fishballDesktop.seen` in the profile's `package.json` lists the shipped bundles this profile has had. A shipped bundle
 is switched on only when it is not in that list. So a bundle the user disabled or removed stays off, and a bundle that
-is new in a release is switched on once.
+is new in a release is switched on once. A bundle in the list that the new kernel no longer brings leaves the profile at the
+next start, with its link and its place in the list.
 
 Earlier builds wrote the folder's name as `Fishball-desktop`. On a normal Mac volume both names reach the same folder. On a
 case-sensitive volume the app goes on using the old folder where only that one has data.

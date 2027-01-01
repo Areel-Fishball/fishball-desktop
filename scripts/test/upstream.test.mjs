@@ -95,7 +95,7 @@ test('an update reaches every pin, and --check writes none of it', async (t) => 
   assert.equal(json['package.json'].dependencies[DSH], '0.5.0-alpha.1')
   assert.equal(json['package.json'].overrides[CORE]['@deepseek-ai/dsh-tools'], '0.5.0-alpha.1')
   for (const file of MANIFESTS.filter((name) => /^(packages|apps)/.test(name))) assert.equal(json[file].version, '1.6.0', file)
-  for (const plugin of ['generic', 'local-agents']) assert.equal(json[`packages/${plugin}/package.json`].engines.dsh, '>=0.5.0-alpha.1 <0.5.1-0')
+  for (const plugin of ['generic', 'local-dsh']) assert.equal(json[`packages/${plugin}/package.json`].engines.dsh, '>=0.5.0-alpha.1 <0.5.1-0')
   assert.deepEqual(new Set(Object.values(json['kernel/profile.json'].dependencies)), new Set(['1.6.0']))
   assert.ok(json['package.json'].allowScripts['koffi@9.9.9'], 'approved before')
   assert.deepEqual(unapproved, ['new-native@1.0.0'], 'reported, not approved')
