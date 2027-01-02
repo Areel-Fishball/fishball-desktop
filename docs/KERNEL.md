@@ -150,7 +150,7 @@ A kernel never brings a new shell. So at the same times as above `app-update.mjs
 
 - **What counts:** a higher number. Of a test build also that the app in it is another one (`build`), as most pushes change only what the kernel brings. A release without the file of this system is no news there.
 - **What the user does:** **Download Update** in the notice, the menu or the settings, and when it is there, **Restart to Apply Update**. They are two steps because the app ends with the second, and a
-  download takes minutes. Nothing is downloaded before the first. A notice that is put off comes again after a week, and the menu always tells.
+  download takes minutes. Nothing is downloaded before the first, which reads the list once more, as a test release may have been replaced since the notice. A notice that is put off comes again after a week, and the menu always tells.
 - **One notice for both.** With a newer Fishball that is ready and a newer app there is one notice that names both, and the restart after the app's update uses both. A kernel that needs a newer app leads to that
   update, and to the download page where there is none.
 - **Trouble** with the network or GitHub is silent, and named when the user has asked.

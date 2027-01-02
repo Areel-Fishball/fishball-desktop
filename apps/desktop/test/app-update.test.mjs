@@ -149,7 +149,7 @@ test('Windows: the setup is downloaded and checked when the user asks, and opene
   const again = createAppUpdate({ electron: { app: { getVersion: () => '1.6.0' }, session: { defaultSession: { fetch } } }, paths, build: OWN, base: server.base, wantsTest: () => false, ...WINDOWS })
   await again.look(); await again.download()
   assert.equal(again.status.kind, 'ready')
-  assert.equal(server.asked.length, before + 1)
+  assert.ok(server.asked.slice(before).every((path) => path.endsWith('.json')), 'only the list')
   writeFileSync(join(paths.appDownloads, 'old.exe'), '')
   server.put('1.6.0')
   await createAppUpdate({ electron: { app: { getVersion: () => '1.7.0' }, session: { defaultSession: { fetch } } }, paths, build: OWN, base: server.base, wantsTest: () => false, ...WINDOWS }).look()
@@ -176,6 +176,21 @@ test('a file that is not the one in the list is never opened', async (t) => {
   writeFileSync(join(paths.appDownloads, 'Setup-setup.exe'), 'changed')
   await update.install()
   assert.deepEqual([update.status.kind, did], ['install', []])
+})
+
+test('what came out after the notice is what is downloaded', async (t) => {
+  const server = await github(t)
+  const { paths, update, seen } = setUp(t, { ...server, wantsTest: true })
+  const [first, second] = [testVersion('1.7.0'), testVersion('1.7.0', '0a2b3c4', '20270103093000')]
+  server.put(first)
+  await update.look()
+  // The same address has another file now, and the list says so.
+  const other = Buffer.from('another setup')
+  server.put(second, { data: other })
+  await update.download()
+  assert.deepEqual(update.status, { kind: 'ready', version: second })
+  assert.deepEqual(readdirSync(paths.appDownloads).map((name) => readFileSync(join(paths.appDownloads, name), 'utf8')), ['another setup'])
+  assert.deepEqual(seen, ['available', 'downloading', 'downloading', 'ready'])
 })
 
 test('the other kind of versions ends a download', async (t) => {

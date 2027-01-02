@@ -184,8 +184,13 @@ export function createAppUpdate({ electron: { app, autoUpdater, session }, paths
   async function download() {
     if (status?.kind !== 'available' || !canInstall()) return
     const mine = round
+    set({ kind: 'downloading', version: offer.version })
+    // The notice may have been there for days, and a test release is replaced at every push. Without an answer the download says itself what is wrong.
+    const newest = await search().then((found) => found.newest, log)
+    if (mine !== round) return
+    if (newest) { offer = newest; tidy() }
     const { version } = offer
-    set({ kind: 'downloading', version })
+    if (version !== status.version) set({ kind: 'downloading', version })
     let next = { kind: 'ready', version }
     try { await (platform === 'darwin' ? fetchForMac(offer) : fetchFile(offer)) } catch (error) {
       if (mine === round) log(error)
