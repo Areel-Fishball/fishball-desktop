@@ -2,6 +2,7 @@
  * Runs inside the local DSH and answers Fishball over IPC: takes over once what is set up in Fishball's DSH, says whether it has a model that
  * it can use, lets one be chosen, and makes the connector's token that Fishball connects with. Nothing secret is written to a log.
  */
+import { setTimeout as sleep } from 'node:timers/promises'
 import { createCopy } from './local-dsh-copy.mjs'
 import { readTaken, saveTaken } from './local-dsh-taken.mjs'
 
@@ -19,6 +20,8 @@ const OF_AGENT = '@'
 /** What may change the answer to "can it work?". */
 const MODEL_EVENTS = ['settings/document-updated', 'credentials/reference-updated', 'credentials/record-updated', 'llm/adapters-updated']
 const SETTLE_MS = 200
+/** A plugin that runs this long after its installation is not the one that ends DSH. */
+const PROOF_MS = 1_000
 /** Our record in the local DSH's own credentials. */
 const TOKEN = 'fishball-local-dsh/token'
 
@@ -36,11 +39,25 @@ export function apply(ctx) {
     saveTaken(home, { logins, left: plugins })
     await tellModel()
   }
+  /** From here on nothing is noted: what fails now fails because of the end. */
+  let isEnding = false
+  const note = (next) => { if (!isEnding) saveTaken(home, { ...readTaken(home), ...next }) }
+  /** @param over a plugin that is not tried again */
+  function notTrying(over) {
+    const { left, trying } = readTaken(home)
+    if (trying !== undefined || over !== undefined) note({ left: left.filter((name) => name !== over), trying: undefined })
+  }
+  // kernel/local-dsh.mjs has switched it off.
+  const { trying: ended } = readTaken(home)
+  if (ended !== undefined) notTrying(ended)
   async function plugin({ plugin, rows }) {
-    const done = await copies.plugin(plugin, rows)
-    const { logins, left } = readTaken(home)
-    if (done.isOver) saveTaken(home, { logins, left: left.filter((name) => name !== plugin.name) })
-    return done
+    try {
+      const done = await copies.plugin(plugin, rows, () => note({ trying: plugin.name }))
+      // What fails just after its start, as with a port that is taken, ends DSH now.
+      if (done.isThere) await sleep(PROOF_MS)
+      if (done.isOver) notTrying(plugin.name)
+      return done
+    } finally { notTrying() }
   }
 
   /** What can be chosen as the default model: DSH's own models, and the agents of the plugin dsh-ntr with theirs. The connector gives a session to such an agent. */
@@ -81,7 +98,7 @@ export function apply(ctx) {
     await ctx.loader.await()
     await tellModel()
     const { isWhole, left } = readTaken(home)
-    return { isWhole, left }
+    return { isWhole, left, ended }
   }
 
   /**
@@ -109,6 +126,10 @@ export function apply(ctx) {
   }
   process.on('message', onMessage)
   ctx.effect(() => () => process.off('message', onMessage))
+  // An end that was asked for, or that comes with Fishball's (kernel/lifetime.mjs), is not the plugin's doing.
+  const onStop = () => { notTrying(); isEnding = true }
+  process.on('SIGTERM', onStop)
+  ctx.effect(() => () => process.off('SIGTERM', onStop))
   let settling
   for (const event of MODEL_EVENTS) {
     ctx.on(event, () => {

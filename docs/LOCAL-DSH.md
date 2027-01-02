@@ -69,6 +69,11 @@ settings, credentials and plugin manager. It only adds: what the user has set in
 
 The settings come before `pair`. The plugins come after it is connected, one after another, so none of them keeps it from being used: `copying` in the state says that they are on the way, and
 `missing` names those that were not installed. One that failed for want of a network, time or space is tried again at the next start; any other failure is for the user to look at.
+With a plugin only the settings of its own rows are written. The others were copied before, and the user may have changed them here since.
+
+A plugin can end the whole DSH, for example when it opens a fixed port that Fishball's DSH has already. So its name is noted before it is installed (`trying`), until it has run for a second. A start that
+still finds the note switches that plugin off before DSH runs and names it in `missing`; it stays installed and can be switched on by hand. An end that was asked for, or that comes with Fishball's, removes
+the note. After a power cut at that moment a good plugin may be switched off once.
 
 `fishball-models.json` in its home says how far this is (`kernel/local-dsh-taken.mjs`), so a copy that is cut short goes on at the next start. A local DSH from before 1.6.0 had only the models:
 it gets the rest once, at its next start.
@@ -104,6 +109,8 @@ The connector shows a sign-in page for approvals on port 47615, which belongs to
 
 ## Known limits
 
+- A copied plugin that ends the local DSH only later than a second after its installation does so at each start, and its page can then not be opened to switch it off. There is no start of the local DSH
+  without the user's plugins yet, as Fishball's own DSH has one.
 - A program that takes the port in the instant after the local DSH has ended, while Fishball does not know that yet, can still get one request. That token is only good for the local DSH.
 - Windows has no SIGTERM, so there it gets the message `fishball-stop`, and `taskkill` after 8 s.
 

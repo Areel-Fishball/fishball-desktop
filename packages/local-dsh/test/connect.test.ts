@@ -18,7 +18,7 @@ interface World {
   record?: boolean
   agents?: { version?: string, offered?: string }
   /** What the local DSH says that it has taken over. */
-  taken?: { isWhole: boolean, left: string[] }
+  taken?: { isWhole: boolean, left: string[], ended?: string }
   copy?: Partial<Copy>
   /** The local DSH's answer, in place of the usual one. */
   answer?: (message: Message) => unknown
@@ -132,6 +132,20 @@ test('at the next start only what is left is tried again, and no setting is copi
   await settled()
   assert.deepEqual([plugins(), ops().includes('copy')], [['two'], false])
 })
+
+for (const [what, left, fails, missing] of [
+  ['and nothing is left', [], [], ['ended']], ['and the others come', ['good'], [], ['ended']], ['and another one fails', ['bad', 'good'], ['bad'], ['ended', 'bad']],
+] as [string, string[], string[], string[]][]) {
+  test(`a plugin that ended it the last time is named, ${what}`, async (t) => {
+    const { local, plugins, settled } = world(t, {
+      taken: { isWhole: true, left, ended: 'ended' }, copy: { plugins: ['ended', 'bad', 'good'].map(npm) },
+      answer: ({ op, plugin }) => (op === 'plugin' && fails.includes((plugin as Plugin).name) ? { isThere: false, isOver: true } : undefined),
+    })
+    await local.start()
+    const status = await settled()
+    assert.deepEqual([status.state, status.missing?.toSorted(), plugins()], ['running', missing.toSorted(), left])
+  })
+}
 
 test('what is left and is not in Fishball any more is not installed', async (t) => {
   const { local, plugins, settled } = world(t, { taken: { isWhole: true, left: ['gone'] }, copy: { plugins: [npm('one')] } })

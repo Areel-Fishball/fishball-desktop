@@ -31,7 +31,7 @@ export function renameWithRetry(from, to) {
  * @param {(name: string) => string} options.locate the folder of a shipped package
  * @param {string} [options.profile]
  * @param {boolean} [options.required] every shipped bundle comes back at each start, whatever the user did with it
- * @param {string[]} [options.without] bundles to take out, for testing that they are removable
+ * @param {string[]} [options.without] bundles to take out: what ended the local DSH, and for testing that ours are removable
  * @returns {string} the profile folder
  */
 export function prepareProfile({ boot: { initProfile, resolveProfileDir }, dshHome, template, locate, profile = PROFILE, required = false, without = [] }) {

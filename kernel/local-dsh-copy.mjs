@@ -75,11 +75,16 @@ export function createCopy(ctx, log) {
       if (!isChosenHere && (isNew || chosen !== undefined)) await ctx.settings.replace(DEFAULT_MODEL, chosen ?? { provider: '', model: '' })
     },
 
-    /** One plugin, then its settings. `spec`: what to install; without it DSH ships the plugin, or it came another way. @returns `{isThere, isOver}`; `isOver`: there is no point in trying again */
-    async plugin({ name, spec, version, enabled }, rows) {
-      const [there] = await ctx.pluginManager.listBundles({ names: [name] })
+    /**
+     * One plugin, then the settings of its own rows: the others were copied before, and may have been changed here since. `spec`: what to install; without it DSH ships
+     * the plugin, or it came another way. `begins` is called before it can run. @returns `{isThere, isOver}`; `isOver`: there is no point in trying again
+     */
+    async plugin({ name, spec, version, enabled }, rows, begins) {
+      const read = async () => (await ctx.pluginManager.listBundles({ names: [name] }))[0]
+      const there = await read()
       if (!there?.installed && !there?.enabled) {
         if (spec === undefined && !there?.optional) return { isThere: false, isOver: false }
+        begins()
         const result = spec === undefined ? await ctx.pluginManager.setBundleEnabled(name, true)
           : await ctx.pluginManager.installBundle(spec, { saveExact: true, enabled, ...version !== undefined && { expected: { name, version } } })
         if (!DONE.includes(result.application)) {
@@ -88,7 +93,8 @@ export function createCopy(ctx, log) {
           return { isThere: false, isOver: !PASSING.includes(kind) }
         }
       }
-      await settings(rows)
+      const its = (await read())?.rows.map(({ rowId }) => rowId) ?? []
+      await settings(rows.filter(({ id }) => its.includes(id)))
       return { isThere: true, isOver: true }
     },
   }

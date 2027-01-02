@@ -17,14 +17,15 @@ const warn = (error) => console.error(`the plugins could not be repaired: ${erro
  * @param {string} options.profile
  * @param {object} options.template the shipped profile `package.json`
  * @param {boolean} [options.required] see `prepareProfile`
+ * @param {string[]} [options.without] see `prepareProfile`
  * @param {boolean} [options.withoutPlugins] this start leaves out the user's plugins
  */
-export async function runDsh({ packages, dshHome, profile, template, required, withoutPlugins = false }) {
+export async function runDsh({ packages, dshHome, profile, template, required, without, withoutPlugins = false }) {
   const load = (file) => import(pathToFileURL(join(packages, file)).href)
   const { runCli } = await load('@deepseek-ai/dsh/lib/bin.js')
   const boot = await load('@deepseek-ai/dsh-app-boot/lib/index.js')
   try { undoRepair(boot.resolveProfileDir(profile, dshHome)) } catch (error) { warn(error) }
-  const folder = prepareProfile({ boot, dshHome, profile, template, required, locate: (name) => join(packages, name) })
+  const folder = prepareProfile({ boot, dshHome, profile, template, required, without, locate: (name) => join(packages, name) })
   removePatch(dshHome)
   if (withoutPlugins) {
     const patch = leaveOutPlugins({ boot, installAnchor: join(packages, '@deepseek-ai/dsh/package.json'), dshHome, folder, shipped: template.dsh.profile.bundles })

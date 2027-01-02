@@ -15,7 +15,8 @@ const PROFILE = 'local'
 endWithParent()
 
 const here = realpathSync(dirname(fileURLToPath(import.meta.url)))
-localAgentsFolder(process.env.DSH_HOME, { take: !readTaken(process.env.DSH_HOME).isWhole })
+const { isWhole, trying } = readTaken(process.env.DSH_HOME)
+localAgentsFolder(process.env.DSH_HOME, { take: !isWhole })
 process.argv.splice(2, 0, '--profile', PROFILE, '--patch', join(here, 'local-dsh.patch.yml'))
 await runDsh({
   packages: join(dirname(here), 'node_modules'),
@@ -24,4 +25,6 @@ await runDsh({
   template: JSON.parse(readFileSync(join(here, 'local-dsh.json'), 'utf8')),
   // Without its connector Fishball could not reach it, and nothing else would say why.
   required: true,
+  // It ended this DSH while it was installed, and would do so at each start. It stays there, switched off.
+  without: trying === undefined ? [] : [trying],
 })

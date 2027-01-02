@@ -299,7 +299,7 @@ export class LocalDsh {
       throw new Failure(/ENOSPC/.test(words) ? 'disk' : /EADDRINUSE/.test(words + error.message) ? 'port' : 'start', error.message)
     })
     // Once. Later it has its own settings, whatever Fishball's are. A copy that was cut short goes on, and one from before 1.6.0 had only the models.
-    const before = await child.ask({ op: 'state' }) as { isWhole: boolean, left: string[] }
+    const before = await child.ask({ op: 'state' }) as { isWhole: boolean, left: string[], ended?: string }
     const copy = before.isWhole && before.left.length === 0 ? undefined : await this.#options.copy()
     if (copy && !before.isWhole) await child.ask({ op: 'copy', ...copy, plugins: copy.plugins.map(({ name }) => name) }, this.#limits.copyMs)
     const plugins = copy?.plugins.filter(({ name }) => !before.isWhole || before.left.includes(name)) ?? []
@@ -326,16 +326,16 @@ export class LocalDsh {
     this.#again.ms = this.#limits.againMs
     // Asked for before anybody sees it connected, so that whoever looks finds the installation under way. No plugin keeps it from being used.
     if (plugins.some(({ name }) => name === AGENTS_PLUGIN)) await this.#options.targets.installAgents(target.targetId).catch(() => {})
-    this.#plugins = plugins.length > 0 ? { copying: true } : {}
+    const missing = before.ended === undefined ? [] : [before.ended]
+    this.#plugins = plugins.length > 0 ? { copying: true } : missing.length > 0 ? { missing } : {}
     this.#status = { state: 'running' }
     this.#keep()
     void this.#agentsFollow(target.targetId).catch((error) => { this.#options.log(`its external agents were not looked at: ${error.message}`) })
-    if (copy && plugins.length > 0) void this.#copyPlugins(child, target.targetId, { ...copy, plugins })
+    if (copy && plugins.length > 0) void this.#copyPlugins(child, target.targetId, { ...copy, plugins }, missing)
   }
 
-  /** One after another, as each changes what DSH runs. One that fails for want of a network is tried again at the next start. */
-  async #copyPlugins(child: Child, targetId: string, { plugins, rows }: Copy): Promise<void> {
-    const missing: string[] = []
+  /** One after another, as each changes what DSH runs. One that fails for want of a network is tried again at the next start. `missing`: the one that ended it the last time. */
+  async #copyPlugins(child: Child, targetId: string, { plugins, rows }: Copy, missing: string[]): Promise<void> {
     for (const plugin of plugins) {
       try {
         if (plugin.name === AGENTS_PLUGIN) await this.#agentsInstalled(child, targetId)

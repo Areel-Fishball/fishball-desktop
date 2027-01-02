@@ -342,13 +342,13 @@ const setUp = async (fishball, model) => {
   await local.rpc('settings/mutate', { ns: 'agent-default-model', ops: [{ op: 'set', path: ['provider'], value: 'its' }, { op: 'set', path: ['model'], value: 'its-own' }] })
 }
 
-/** A plugin in a folder of its own, not yet installed. It notes the settings that it runs with, in the home of the DSH that it is in. */
-function folderPlugin(home, name) {
+/** A plugin in a folder of its own, not yet installed. It notes the settings that it runs with, in the home of the DSH that it is in. `more`: what else it does. */
+function folderPlugin(home, name, more = '') {
   const folder = join(home.temp, name)
   mkdirSync(folder)
   writeFileSync(join(folder, 'package.json'), JSON.stringify({ name, version: '1.2.3', type: 'module', exports: { '.': './index.js', './package.json': './package.json' }, dsh: { bundle: { patch: './cordis.patch.yml' } } }))
   writeFileSync(join(folder, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: name, name, config: { color: 'red', size: 1 } }] }]))
-  writeFileSync(join(folder, 'index.js'), `import { writeFileSync } from 'node:fs'\nimport { join } from 'node:path'\nexport function apply(ctx, config) { writeFileSync(join(process.env.DSH_HOME, '${name}-ran.json'), JSON.stringify(config)) }\n`)
+  writeFileSync(join(folder, 'index.js'), `import { writeFileSync } from 'node:fs'\nimport { join } from 'node:path'\nexport function apply(ctx, config) { writeFileSync(join(process.env.DSH_HOME, '${name}-ran.json'), JSON.stringify(config))${more} }\n`)
   return folder
 }
 const installPlugin = async (fishball, folder) => assert.equal((await fishball.rpc('pluginManager/installBundle', { spec: folder })).application, 'applied')
@@ -453,6 +453,99 @@ test('a plugin from a folder that is not there any more is named as missing, whi
   assert.deepEqual([state, missing], ['running', ['lost-plugin']])
   assert.ok(existsSync(childFile(home, 'trial-plugin-ran.json')), 'the next one is there')
   assert.deepEqual(readJson(childFile(home, 'fishball-models.json')).left, [], 'it is not tried again')
+})
+
+const reset = (dsh, ns, path) => dsh.rpc('settings/mutate', { ns, ops: [{ op: 'unset', path: path.split('/') }] })
+
+test('a plugin that ends the local DSH is off at the next start and named, the others come, and it can be switched on by hand', async (t) => {
+  const { home, start } = await world(t)
+  const fishball = await start()
+  // Fishball's copy has the port, so the one in the local DSH fails without anybody who handles it.
+  const { port, leave } = await stranger(t, 0)
+  await leave()
+  await installPlugin(fishball, folderPlugin(home, 'port-plugin', `; const server = process.getBuiltinModule('node:net').createServer(); server.listen(${port}, '127.0.0.1'); ctx.effect(() => () => server.close())`))
+  await installPlugin(fishball, folderPlugin(home, 'trial-plugin'))
+  await fishball.press('install')
+  assert.equal((await fishball.becomes('failed')).problem, 'ended')
+  await noneLeft(home)
+
+  await fishball.press('start')
+  await fishball.becomes('running')
+  assert.deepEqual((await copied(fishball)).missing, ['port-plugin'])
+  assert.ok(existsSync(childFile(home, 'trial-plugin-ran.json')), 'the other one is there')
+  assert.deepEqual(readJson(childFile(home, 'fishball-models.json')), { version: 2, logins: [], left: [] })
+  const there = async () => {
+    const [bundle] = await (await fishball.local()).rpc('pluginManager/listBundles', { options: { names: ['port-plugin'] } })
+    const { dependencies, dsh } = readJson(childFile(home, 'profiles/local/package.json'))
+    return { isInstalled: bundle?.installed && 'port-plugin' in dependencies, isOn: bundle?.enabled, isInProfile: dsh.profile.bundles.includes('port-plugin') }
+  }
+  assert.deepEqual(await there(), { isInstalled: true, isOn: false, isInProfile: false })
+
+  // Now the port is free for the local DSH.
+  await fishball.rpc('pluginManager/setBundleEnabled', { name: 'port-plugin', enabled: false })
+  await (await fishball.local()).rpc('pluginManager/setBundleEnabled', { name: 'port-plugin', enabled: true })
+  await fishball.press('restart')
+  await fishball.becomes('working')
+  await fishball.becomes('running')
+  assert.equal((await copied(fishball)).missing, undefined)
+  assert.deepEqual(await there(), { isInstalled: true, isOn: true, isInProfile: true })
+})
+
+test('a plugin that comes later brings only its own settings: what was removed or reset in the local DSH stays so, and nothing new of Fishball comes', async (t) => {
+  const model = await standInModel(() => ({ text: 'ok' }))
+  const { home, start } = await world(t, { model, rows: [...modelRows(model.url), { id: 'trial-plugin', config: { color: 'blue', size: 1 } }] })
+  let fishball = await start()
+  await change(fishball, 'mcp-manager', { 'servers/docs': MCP })
+  await change(fishball, 'ui-theme', { preference: 'dark' })
+  await install(fishball)
+  await copied(fishball)
+  const shown = async () => { const settings = await settingsOf(await fishball.local()); return { servers: Object.keys(settings['mcp-manager'].servers ?? {}), theme: settings['ui-theme'].preference } }
+  assert.deepEqual(await shown(), { servers: ['docs'], theme: 'dark' })
+  const local = await fishball.local()
+  await reset(local, 'mcp-manager', 'servers/docs')
+  await reset(local, 'ui-theme', 'preference')
+  const before = await shown()
+  assert.deepEqual(before.servers, [])
+  assert.notEqual(before.theme, 'dark')
+  await change(fishball, 'mcp-manager', { 'servers/later': MCP })
+  await installPlugin(fishball, folderPlugin(home, 'trial-plugin'))
+  await fishball.stop()
+  // As if it could not be fetched until now.
+  writeFileSync(childFile(home, 'fishball-models.json'), JSON.stringify({ version: 2, logins: [], left: ['trial-plugin'] }))
+
+  fishball = await start()
+  await fishball.becomes('running')
+  assert.equal((await copied(fishball)).missing, undefined)
+  assert.deepEqual(readJson(childFile(home, 'trial-plugin-ran.json')), { color: 'blue', size: 1 })
+  assert.deepEqual(await shown(), before)
+})
+
+test('turned off while a plugin is fetched: it is not blamed, and comes at the next start', async (t) => {
+  const { home, start } = await world(t)
+  const folder = folderPlugin(home, 'slow-plugin')
+  execFileSync('tar', ['-czf', join(home.temp, 'slow.tgz'), '-C', home.temp, 'slow-plugin'])
+  let isSlow = false
+  let asked = 0
+  const server = createHttp((_request, response) => { if (isSlow) asked++; else response.end(readFileSync(join(home.temp, 'slow.tgz'))) })
+  await new Promise((done) => server.listen(0, '127.0.0.1', done))
+  t.after(() => { server.closeAllConnections(); server.close() })
+  rmSync(folder, { recursive: true })
+  const fishball = await start()
+  await installPlugin(fishball, `http://127.0.0.1:${server.address().port}/slow.tgz`)
+  isSlow = true
+  await install(fishball)
+  await until(() => asked > 0, 'it is asked for')
+  const marker = () => readJson(childFile(home, 'fishball-models.json'))
+  assert.equal(marker().trying, 'slow-plugin')
+  await fishball.press('stop')
+  await fishball.becomes('stopped')
+  await noneLeft(home)
+  assert.deepEqual(marker(), { version: 2, logins: [], left: ['slow-plugin'] })
+  isSlow = false
+  await fishball.press('start')
+  await fishball.becomes('running')
+  assert.equal((await copied(fishball)).missing, undefined)
+  assert.ok(existsSync(childFile(home, 'slow-plugin-ran.json')))
 })
 
 test('the default model is chosen from Fishball', async (t) => {
