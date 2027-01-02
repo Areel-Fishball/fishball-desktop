@@ -191,7 +191,7 @@ DSH's stores take a record with a higher number for one that is not there. So th
 Only the user removes a `test-` copy. Nothing outside the DSH home is copied, such as the project folders that sessions work in. A change of homes that is cut short is finished by the next start.
 
 **The warning** (`test-warning.mjs`) comes before both ways, wherever they begin: the switch in the settings and in the menu, the download page, and the message that a test version does not start. It says that what was done with the
-test version may be lost after the way back, and its button works only after 5 seconds. Until the user agrees nothing changes. It says "may": the data is kept as the table says, but a release cannot always read it.
+test version may be lost for good after the way back, and its button works only after 5 seconds. Until the user agrees nothing changes. It says "may": the data is kept as the table says, but a release cannot always read it.
 
 **A test version that does not start** is treated as any update: once more without the user's plugins, then Fishball stays closed. The message has one more button, which, after the warning, switches the option off and downloads the
 release. So has the download page.

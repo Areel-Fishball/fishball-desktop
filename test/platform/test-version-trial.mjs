@@ -210,7 +210,7 @@ try {
   await step('switched on in the menu: it is downloaded while the release runs', async () => {
     await pressInMenu()
     const said = await warning('0-warning')
-    assert.match(said, /要使用测试版吗？[^]*可能会丢失[^]*取消[^]*使用测试版（\d）/)
+    assert.match(said, /要使用测试版吗？[^]*可能会永久丢失[^]*取消[^]*使用测试版（\d）/)
     assert.equal(await inWarning('document.activeElement.id'), 'cancel')
     assert.equal(await isChecked(), false, 'the menu waits for the answer too')
     await cancelWarning(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)

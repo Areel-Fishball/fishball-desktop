@@ -15,7 +15,7 @@ const TEXTS = {
     toTest: ['Use test versions?', 'Use Test Versions'],
     toRelease: ['Return to the release?', 'Return to the Release'],
     // What a test version had is kept (test-version.mjs), but a release cannot always read it.
-    detail: 'After you return to the release, conversations and tasks from the test version may be lost, and you may not be able to get them back',
+    detail: 'After you return to the release, conversations and tasks from the test version may be lost for good',
     choice: (time) => ['Which data should the test version use?', 'Current Data', `Test Version’s Data (${when(time, 'en')})`],
     wait: (label) => `${label} (%)`,
     cancel: 'Cancel',
@@ -23,7 +23,7 @@ const TEXTS = {
   zh: {
     toTest: ['要使用测试版吗？', '使用测试版'],
     toRelease: ['要换回正式版吗？', '换回正式版'],
-    detail: '换回正式版后，用测试版时的对话和任务可能会丢失，而且可能无法恢复',
+    detail: '换回正式版后，用测试版时的对话和任务可能会永久丢失',
     choice: (time) => ['测试版使用哪份数据？', '当前数据', `测试版数据（${when(time, 'zh')}）`],
     wait: (label) => `${label}（%）`,
     cancel: '取消',
