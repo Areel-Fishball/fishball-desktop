@@ -137,13 +137,16 @@ const ACTION = 'fishball-notice:'
 const MENU_ITEM = 'use-test-versions'
 /** As text, since the notice is a page without an address, which can load no file. */
 const LOOK = readFileSync(new URL('look.css', import.meta.url), 'utf8')
-/** A page of its own, without scripts. Its links only tell the app which one was clicked. */
+/**
+ * A page of its own, without scripts. Its links only tell the app which one was clicked. Its box is no style of the body: a fill
+ * there covers the whole view, whose corners are square.
+ */
 const noticePage = (text, buttons) => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Fishball Desktop</title><style>
 ${LOOK}
-body { height: 100vh; padding: var(--space-12); display: flex; flex-direction: column; justify-content: space-between; font: var(--font-small); background: var(--fill); border-radius: var(--radius) }
+section { height: 100vh; padding: var(--space-12); display: flex; flex-direction: column; justify-content: space-between; font: var(--font-small); background: var(--fill); border-radius: var(--radius) }
 nav { justify-content: flex-end }
-</style><body class="fades"><div role="status">${escape(text)}</div><nav class="buttons">${buttons.map(([action, label]) => `<a href="${ACTION}${action}" class="button${action === 'close' ? '' : ' main'}">${escape(label)}</a>`).join('')}</nav>`)}`
+</style><section class="fades"><div role="status">${escape(text)}</div><nav class="buttons">${buttons.map(([action, label]) => `<a href="${ACTION}${action}" class="button${action === 'close' ? '' : ' main'}">${escape(label)}</a>`).join('')}</nav></section>`)}`
 /** Below the page's header row. At the bottom it would cover the button that sends a message. */
 const NOTICE = { width: 340, height: 124, right: 16, top: 56 }
 

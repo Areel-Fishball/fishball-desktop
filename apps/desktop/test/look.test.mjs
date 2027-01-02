@@ -121,6 +121,22 @@ async function notices(t, folder) {
 }
 const START = 'data:text/html;charset=utf-8,'
 const buttonsOf = (html) => [...html.matchAll(/<a href="fishball-notice:(\w+)" class="([^"]*)">([^<]*)<\/a>/g)].map(([, ...button]) => button)
+/** The one element inside the notice's body, which may have no tag of its own. */
+function boxOf(html) {
+  const body = /<\/style>\s*(?:<\/head>\s*)?(?:<body\b[^>]*>)?([\s\S]*?)(?:<\/body>\s*(?:<\/html>)?)?\s*$/.exec(html)[1].trim()
+  const [, tag, attributes, content] = /^<([a-z]+)\b([^>]*)>([\s\S]*)<\/\1>$/.exec(body) ?? assert.fail(`not one element: ${body}`)
+  // With a second element of the same name the first one's end would be inside what was read.
+  assert.doesNotMatch(content, new RegExp(`</?${tag}\\b`), 'one element')
+  return { tag, attributes, content }
+}
+/** The fills and corners that the page's sheet gives an element with this tag and these classes. */
+function boxStylesOf(html, tag, classes) {
+  const css = withoutComments(/<style>([\s\S]*?)<\/style>/.exec(html)[1])
+  const names = [tag, '*', ...(tag === 'html' ? [':root'] : []), ...classes.map((name) => `.${name}`)]
+  const meant = (selector) => { const parts = selector.trim().split(/[\s>+~]+/).at(-1).match(/[.:]?[\w-]+|\*/g) ?? []; return parts.length > 0 && parts.every((part) => names.includes(part)) }
+  return [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].filter(([, selectors]) => selectors.split(',').some(meant))
+    .flatMap(([, , rules]) => rules.split(';')).map((rule) => rule.trim()).filter((rule) => /^(background|border(-\w+)*-radius)[\w-]*\s*:/.test(rule))
+}
 
 test('the notice of an update is a page that loads nothing, with the shared look in it', async (t) => {
   const folder = '/a<b onclick="x">&amp;</b><script>'
@@ -136,7 +152,17 @@ test('the notice of an update is a page that loads nothing, with the shared look
     assert.deepEqual(Object.keys(policy).toSorted(), ['default-src', 'style-src'], 'nothing else is allowed, and no script')
     assert.deepEqual(unknown(classesNamed(html), classesIn(LOOK)), [])
     assert.deepEqual(unknown(variablesUsed(html), variablesIn(LOOK)), [])
-    assert.ok(classesNamed(/<body[^>]*>/.exec(html)[0]).includes('fades'))
+    assert.doesNotMatch(html, /\sstyle=/, 'every style is in the sheet')
+    for (const tag of ['html', 'body']) {
+      const own = classesNamed(new RegExp(`<${tag}\\b[^>]*>`).exec(html)?.[0] ?? '')
+      assert.ok(!own.includes('fades'), `${tag} does not fade`)
+      assert.deepEqual(boxStylesOf(html, tag, own), [], `${tag} is no box, as its fill would cover the whole view, square corners too`)
+    }
+    const { tag, attributes, content } = boxOf(html)
+    assert.ok(classesNamed(attributes).includes('fades'))
+    assert.deepEqual(boxStylesOf(html, tag, classesNamed(attributes)).toSorted(), ['background: var(--fill)', 'border-radius: var(--radius)'])
+    assert.equal(content.match(/role="status"/g)?.length, 1, 'the text is in the box')
+    assert.equal(buttonsOf(content).length, buttonsOf(html).length, 'and so are the buttons')
     assert.equal(buttonsOf(html).length, html.match(/<(a|button)\b/g).length, 'every button only tells the app')
   }
   // What `fades` does when a page appears.
