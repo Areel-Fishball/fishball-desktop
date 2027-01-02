@@ -11,6 +11,7 @@ change `kernel` or `apps/desktop/src`.
 npm ci
 npm run build      # type-check, then bundle the plugins into packages/*/lib
 npm test
+node scripts/ui-style.mjs  # the look of our own pages comes from shared variables and classes; `npm test` runs it, too
 npm run smoke      # needs a build; boots DSH in temporary homes
 npm run test:browser  # needs a build and Google Chrome, or CHROME_PATH; about 2 minutes
 npm run package:kernel  # makes, installs and checks the kernel package; needs npm's registry the first time. It publishes nothing
@@ -81,6 +82,12 @@ One check runs by hand:
 | The synthetic home that tests start in | `packages/contract` |
 
 Put each area's tests in its own file under the package's `test` folder.
+
+## Look
+
+- What the app draws itself (`apps/desktop/src/*.html` and the notice in `updates.mjs`) takes its colours, letters, distances and buttons from `apps/desktop/src/look.css`. What our plugins draw
+  inside DSH takes them from DSH's variables and `packages/generic/src/client/look.ts`. Add a missing step or class there, never in the page.
+- `scripts/ui-style.mjs` is the check of the `fishball` repository. Mend it there first, then here; only the list of whole copies differs.
 
 ## Notes
 

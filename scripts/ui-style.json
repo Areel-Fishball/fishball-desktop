@@ -1,0 +1,25 @@
+{
+  "files": "^(apps/desktop/src/.*\\.(html|css|mjs)|kernel/.*\\.css|packages/[^/]+/src/(client/.*|[^/]+)\\.(ts|tsx))$",
+  "except": "^$",
+  "known": {},
+  "falseAlarms": [
+    {
+      "file": "apps/desktop/src/setup.html",
+      "rule": "no-transition",
+      "selector": ".leaving > .fades, .changing > .fades:not(progress), .fades[hidden]",
+      "why": "The transition is .fades in look.css, which this page loads."
+    },
+    {
+      "file": "packages/generic/src/fish.ts",
+      "rule": "raw-color",
+      "selector": "+ '<style>.b",
+      "why": "The icon of the tab is a picture of its own, which reads no variable of the page."
+    },
+    {
+      "file": "packages/generic/src/fish.ts",
+      "rule": "raw-color",
+      "selector": ".b",
+      "why": "As above, in the dark theme."
+    }
+  ]
+}
