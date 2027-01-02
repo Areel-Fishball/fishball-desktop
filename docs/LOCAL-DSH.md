@@ -82,15 +82,15 @@ They are not written into `local-dsh.patch.yml`: DSH refuses to save a setting t
 
 ## Its default model
 
-The guide and the settings page offer its models and its external agents (`…/models`). An agent is DSH's default model there with the provider `acp`, and the connector then gives a session
+Once it is connected, the guide and the settings page offer its models and its external agents (`…/models`). An agent is DSH's default model there with the provider `acp`, and the connector then gives a session
 that names neither an agent nor a model to that agent. DSH's own Models page does not offer agents, so they are chosen here.
 
 Without a model that it can use, the installation still finishes, and the guide and the settings say so and open its page, where Settings > Models has it.
 
 ## External agents
 
-Fishball can install the plugin `dsh-ntr` in it ("Install DSH-NTR", in the guide or in Settings > Fishball > Connections), which runs Codex, Claude Code and others as sessions of
-this DSH. The plugin is then one of the local DSH's own: a new kernel or app leaves it, its settings and its agents alone.
+Fishball can install the plugin `dsh-ntr` in it ("Install DSH-NTR" in Settings > Fishball > Connections), which runs Codex, Claude Code and others as sessions of
+this DSH. The guide's first page installs it in Fishball's own DSH, and a new local DSH then takes it over, see above. The plugin is then one of the local DSH's own: a new kernel or app leaves it, its settings and its agents alone.
 
 - **Its version follows the kernel's DSH.** The connector knows one tested version for each DSH. When a new kernel finds an older one, `#agentsFollow` in `host/local-dsh.ts` brings it
   to the tested one, at the start and before any work runs. One that is not installed stays so.
@@ -105,7 +105,7 @@ The connector shows a sign-in page for approvals on port 47615, which belongs to
 ## The routes
 
 `GET /api/fishball-local-dsh` answers the state, and `POST …/install|start|stop|restart|move|remove|open` are the buttons (`packages/local-dsh/src/contract.ts`).
-`GET …/models` answers what can be its default model, and `POST` with one of them chooses it. fishball-core's guide uses them. Where there is no such route, as in a DSH that was started by hand, it shows nothing. They need the login, as all of DSH's routes.
+`GET …/models` answers what can be its default model, and `POST` with one of them chooses it. fishball-core's guide uses them. Where there is no such route, as in a DSH that was started by hand, the guide asks for an existing DSH to connect instead. They need the login, as all of DSH's routes.
 
 ## Known limits
 

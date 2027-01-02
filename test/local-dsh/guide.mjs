@@ -108,6 +108,8 @@ async function open(registry) {
   return w
 }
 const GUIDE = (name, value) => `[data-fishball-guide-${name}${value === undefined ? '' : `="${value}"`}]`
+/** "Or by API" on the first page: beside the button that installs DSH-NTR, or the main one where there is nothing to install. */
+const BY_API = `${GUIDE('side')}, ${GUIDE('next')}`
 
 const model = await workingModel({ folder: project })
 /** The provider is there already; choosing the model is part of the guide. */
@@ -122,23 +124,24 @@ try {
   await w.see(GUIDE('phase', 'open'), 120_000)
   log(`first start to the guide: ${Math.round((Date.now() - began) / 1000)} s`)
   await sleep(1500)
-  await w.picture('1-model')
-  // Fishball's own external agents come first.
+  await w.picture('1-agents')
+  await w.click(BY_API)
+  // That opens the form for a provider, and there is one already.
+  await w.see(GUIDE('name', 'form'))
   await w.click(GUIDE('next'))
   await w.click(GUIDE('model'))
   await w.click('[role=menuitem]')
-  // The fish takes the model's chip first.
-  await sleep(1500)
+  // The model has answered the test message. Task sessions follow it unless another one is chosen.
+  await w.see(GUIDE('name', 'tasks'))
   await w.click(GUIDE('next'))
-  await w.see(GUIDE('local', 'absent'))
+  await w.see(GUIDE('name', 'install'))
   await sleep(600)
   await w.picture('2-local-dsh')
-  assert.deepEqual(await w.page.evaluate(`[...document.querySelectorAll('${GUIDE('engine')}')].map((node) => node.dataset.fishballGuideEngine).sort()`), ['antigravity', 'claude', 'codex'], 'the coding agents that Fishball can use are listed, whether they are here or not')
   began = Date.now()
-  await w.click(GUIDE('local-act', 'install'))
-  await w.see(GUIDE('local', 'working'), 5000)
+  await w.click(GUIDE('local-act-install'))
+  await w.see(GUIDE('name', 'working'), 5000)
   await w.picture('3-installing')
-  await w.see(GUIDE('local', 'running'))
+  await w.see(GUIDE('name', 'ready'))
   const seconds = (Date.now() - began) / 1000
   await sleep(500)
   await w.picture('4-connected')

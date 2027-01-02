@@ -220,21 +220,22 @@ async function guide() {
   }
   await see(GUIDE('phase', 'open'), 120_000)
   await sleep(1500)
-  // Fishball's own external agents come first; this user has none.
+  // Fishball's own external agents come first. Without them it goes on by API, beside the button that installs DSH-NTR or in its place.
+  await click(`${GUIDE('side')}, ${GUIDE('next')}`)
+  // That opens the form for a provider, and there is one already.
+  await see(GUIDE('name', 'form'))
   await click(GUIDE('next'))
   // The menu names each provider above its models.
   await click(GUIDE('model'))
   await click('[role=menuitem]')
-  // The guide goes on once the choice is saved. A slow computer needs a moment for that, so press again, as a user does.
-  await waitFor('the step with the local DSH', 60_000, async () => {
-    await app.inPage(`document.querySelector('[data-fishball-guide-step="1"] ${GUIDE('next')}')?.click()`)
-    await sleep(1000)
-    return app.inPage(`!!document.querySelector('${GUIDE('local', 'absent')}')`)
-  })
+  // The guide goes on once the model has answered a test message. Task sessions follow it unless another one is chosen.
+  await see(GUIDE('name', 'tasks')).catch(async (error) => { throw new Error(`${error.message}: ${await app.inPage(`document.querySelector('${GUIDE('says')}')?.innerText`)}`) })
+  await click(GUIDE('next'))
+  await see(GUIDE('name', 'install'))
   picture('guide-local-dsh')
   const started = Date.now()
-  await click(GUIDE('local-act', 'install'))
-  await see(GUIDE('local', 'running'), 180_000).catch(async (error) => { throw new Error(`${error.message}: ${JSON.stringify(await app.inPage(LOCAL))}`) })
+  await click(GUIDE('local-act-install'))
+  await see(GUIDE('name', 'ready'), 180_000).catch(async (error) => { throw new Error(`${error.message}: ${JSON.stringify(await app.inPage(LOCAL))}`) })
   const connected = Math.round((Date.now() - started) / 100) / 10
   await sleep(2500)
   picture('guide-connected')
