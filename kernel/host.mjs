@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ownAgentsFolder } from './agents-folder.mjs'
 import { composeProblems } from './compose.mjs'
 import { endWithParent } from './lifetime.mjs'
 import { PROFILE, PROFILE_ARGS } from './profile.mjs'
@@ -22,6 +23,7 @@ delete process.env.FISHBALL_CHECK
 delete process.env.FISHBALL_WITHOUT_PLUGINS
 const LOCAL_DSH = join(here, 'local-dsh.mjs')
 
+ownAgentsFolder(process.env.DSH_HOME)
 process.argv.splice(2, 0, ...PROFILE_ARGS, ...isCheck ? ['--patch', join(here, 'check.patch.yml')] : [])
 
 if (isCheck) {

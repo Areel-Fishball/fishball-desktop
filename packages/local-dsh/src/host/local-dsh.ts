@@ -10,7 +10,6 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Problem, Status, Step } from '../contract.ts'
 import type { Child, ChildOptions } from './child.ts'
-import { agentsFolder } from './external-agents.ts'
 import type { Models } from './models.ts'
 
 /** One DSH in fishball-core's list, as far as it is read here. */
@@ -275,8 +274,7 @@ export class LocalDsh {
     mkdirSync(this.#home, { recursive: true, mode: 0o700 })
 
     this.#step('start', signal)
-    const env = { ...process.env, ...agentsFolder(this.#home, process.env, this.#options.log) }
-    const child = this.#options.spawn({ entry: this.#options.entry, home: this.#home, port, log: join(this.#home, 'host.log'), env })
+    const child = this.#options.spawn({ entry: this.#options.entry, home: this.#home, port, log: join(this.#home, 'host.log') })
     this.#child = child
     void child.gone.then(() => this.#shut(child))
     void child.ended.then((how) => {

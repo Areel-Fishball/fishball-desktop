@@ -10,7 +10,7 @@ function world(t: TestContext, { after, state = 'failed', record = false, agents
   const dshHome = mkdtempSync(join(tmpdir(), 'fishball-connect-'))
   t.after(() => rmSync(dshHome, { recursive: true, force: true }))
   const target: Target = { targetId: 't-a', endpointEpoch: 'e-b', url: '', state }
-  const seen = { given: [] as string[][], retries: 0, installed: [] as string[], env: undefined as NodeJS.ProcessEnv | undefined }
+  const seen = { given: [] as string[][], retries: 0, installed: [] as string[] }
   const local = new LocalDsh({
     dshHome, entry: 'none', log: () => {}, limits: { againMs: 20, connectMs: 600, pollMs: 5 },
     models: async () => ({ providers: {}, chosen: undefined, refs: {}, records: {}, logins: [] }),
@@ -22,7 +22,7 @@ function world(t: TestContext, { after, state = 'failed', record = false, agents
       agents: async () => ({ ok: true, ...agents }), installAgents: async (id) => { seen.installed.push(id); return { ok: true } },
     },
     secrets: { get: async () => undefined, set: async (...value) => { seen.given.push(value) }, hasRecord: async () => record },
-    spawn: ({ env }) => (seen.env = env, {
+    spawn: () => ({
       up: Promise.resolve(), ended: new Promise(() => {}), gone: new Promise(() => {}), runs: () => true, model: () => 'ok', page: () => undefined, tail: () => '', stop: async () => {},
       ask: async ({ op }) => (op === 'pair' ? { value: 'token', isNew: false } : {}),
     }),
@@ -56,10 +56,9 @@ for (const [what, agents, installed] of [
   ['not installed', { offered: '0.9.2' }, []], ['not installed, and none fits', {}, []],
 ] as const) {
   test(`the plugin for external agents is ${what}: ${installed.length > 0 ? 'it follows the new kernel' : 'nothing is installed'}`, async (t) => {
-    const { local, seen, dshHome } = world(t, { after: 1, agents })
+    const { local, seen } = world(t, { after: 1, agents })
     await local.start()
     await new Promise(setImmediate)
     assert.deepEqual(seen.installed, [...installed])
-    assert.equal(seen.env?.DSH_NTR_STATE_DIR, join(dshHome, 'local-dsh', 'dsh-ntr'))
   })
 }

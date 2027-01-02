@@ -63,8 +63,9 @@ this DSH. The plugin is then one of the local DSH's own: a new kernel or app lea
 
 - **Its version follows the kernel's DSH.** The connector knows one tested version for each DSH. When a new kernel finds an older one, `#agentsFollow` in `host/local-dsh.ts` brings it
   to the tested one, at the start and before any work runs. One that is not installed stays so.
-- **Its list of agents is its own**, `<DSH_HOME>/local-dsh/dsh-ntr` (`DSH_NTR_STATE_DIR`), because the plugin keeps one file for the whole computer, and two DSHs that run at once
-  overwrite each other's. The list that the user has in `~/.dsh/dsh-ntr` already is copied there, as long as there is none (`host/external-agents.ts`).
+- **Its list of agents is its own**, `<DSH_HOME>/local-dsh/dsh-ntr` (`DSH_NTR_STATE_DIR`), because the plugin keeps one file for the whole computer, and of two DSHs that run at
+  once the one that writes last wins: the other's agents and sessions are gone after its next start. Fishball's own DSH has one for the same reason, `<DSH_HOME>/dsh-ntr`. Each gets a copy of
+  the list that is there when it has none: Fishball's DSH of the user's in `~/.dsh/dsh-ntr`, the local one of that of Fishball's DSH (`kernel/agents-folder.mjs`).
 
 ## Its sign-in page
 
