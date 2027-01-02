@@ -1,4 +1,4 @@
-/** Preload script: the page's only way to native notifications, and where its links are announced. CommonJS, because the window is sandboxed. */
+/** Preload script: the page's only way to native notifications, and where its links and dialogs are announced. CommonJS, because the window is sandboxed. */
 const { contextBridge, ipcRenderer, webFrame } = require('electron')
 
 let callback
@@ -42,6 +42,18 @@ addEventListener('click', (event) => {
   if (link?.href) announce(link.href.baseVal ?? link.href)
 }, true)
 contextBridge.exposeInMainWorld('fishballLink', announce)
+
+// Tells the app whether a dialog such as the settings is open, so that the app's notice does not lie over its buttons. DSH finds its dialogs in the same way.
+const DIALOG = '[role="dialog"][aria-modal="true"]'
+let isOpen
+let looking
+const look = () => {
+  looking = undefined
+  const now = document.querySelector(DIALOG) !== null
+  if (now !== isOpen) ipcRenderer.send('fishball:dialog', isOpen = now)
+}
+// A page that writes an answer changes all the time.
+new MutationObserver(() => { looking ??= setTimeout(look, 50) }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'aria-modal'] })
 webFrame.executeJavaScript(`{
   const { fishballLink: announce, open } = window
   window.open = function (url, ...rest) {

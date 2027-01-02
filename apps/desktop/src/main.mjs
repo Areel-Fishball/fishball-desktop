@@ -7,7 +7,7 @@ import { startKernel } from './boot.mjs'
 import { COVERED, createCover } from './cover.mjs'
 import { installDeveloperOptions } from './developer-options.mjs'
 import { failureText, startHost } from './host.mjs'
-import { askPage, createActivation, createLimit, isExternalLink, isFrameContent, isHostPage } from './navigation.mjs'
+import { askPage, createActivation, createLimit, isExternalLink, isFrameContent, isHostPage, isOwnPage } from './navigation.mjs'
 import { installNotifications, NOTIFICATION_PRELOAD } from './notifications.mjs'
 import { appPaths, PRODUCT_NAME, PROFILE } from './paths.mjs'
 import { freeSpace } from './platform.mjs'
@@ -154,6 +154,7 @@ const updates = createUpdates({
   onChange: () => tellPage(),
 })
 const tellPage = installDeveloperOptions({ electron: { ipcMain }, getOrigin: () => origin, getWindow: () => window, updates })
+ipcMain.on('fishball:dialog', (event, isOpen) => { if (isOwnPage(event, window, origin)) updates.setCovered(isOpen === true) })
 
 app.on('web-contents-created', (_event, contents) => {
   const activation = createActivation()

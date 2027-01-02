@@ -167,6 +167,8 @@ export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, sess
   let timer
   let lastLook = 0
   let notice
+  /** A dialog of the page is open. */
+  let isCovered = false
   let cleaned
   let stopped = false
   /** The user is looking at the dialog, which says it all. */
@@ -190,7 +192,7 @@ export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, sess
     view.webContents.close()
   }
 
-  /** At the top right of the window, above the page. It takes no focus and stays until it is clicked away. */
+  /** At the top right of the window, above the page. It takes no focus and stays until it is clicked away. While a dialog of the page is open it cannot be seen. */
   function showNotice(text, buttons) {
     closeNotice()
     const window = getWindow()
@@ -201,6 +203,7 @@ export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, sess
       view.setBounds({ x: window.getContentBounds().width - NOTICE.width - NOTICE.right, y: NOTICE.top, width: NOTICE.width, height: NOTICE.height })
     }
     place()
+    view.setVisible(!isCovered)
     window.on('resize', place)
     view.webContents.on('will-frame-navigate', (event) => {
       event.preventDefault()
@@ -389,6 +392,8 @@ export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, sess
     state,
     useTest: switchTo,
     steps,
+    /** The notice would lie over the buttons of the page's dialogs, such as the settings, so it waits until they are closed. */
+    setCovered(isOpen) { isCovered = isOpen; notice?.view.setVisible(!isOpen) },
     /** From the message that a test version does not run: the next start downloads the release. @returns {Promise<boolean>} whether the user wants that */
     async release() {
       const answer = await askAboutTest({ isOn: false, language: app.getLocale() })

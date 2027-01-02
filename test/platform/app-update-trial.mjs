@@ -98,6 +98,8 @@ const inNotice = (source) => app.inMain(`const page = electron.webContents.getAl
 const notice = () => inNotice('[document.querySelector("[role=status]").innerText, ...[...document.querySelectorAll("a")].map((link) => link.innerText)]')
 /** The notice goes with the click, and then its page has no answer any more. */
 const press = () => app.inMain(`const page = electron.webContents.getAllWebContents().find((item) => item.getURL().startsWith('data:')); setTimeout(() => page.executeJavaScript('document.querySelector("a.main").click()'), 500)`)
+/** Whether the notice can be seen. */
+const isSeen = () => app.inMain(`return electron.BrowserWindow.getAllWindows()[0].contentView.children.find((view) => view.webContents?.getURL().startsWith('data:'))?.getVisible()`)
 const told = (pattern) => waitFor(String(pattern), async () => { const words = await notice(); return pattern.test(words?.[0] ?? '') && words }, 120_000)
 const checkInMenu = async () => {
   await app.inMain(`globalThis.dialogs = []; electron.Menu.getApplicationMenu().items[0].submenu.items.find((item) => /检查更新/.test(item.label)).click()`)
@@ -163,13 +165,17 @@ try {
     await picture('2-downloaded')
     return words
   })
-  await step('the settings show both, with the same step', async () => {
+  await step('the settings show both, with the same step, and the notice waits until they are closed', async () => {
+    assert.equal(await isSeen(), true)
     await app.inPage(`document.querySelector('[aria-label="设置"], [aria-label="Settings"]').click()`)
     const text = await waitFor('the developer options', () => app.inPage(`const row = document.querySelector('[data-fishball-test-version]'); row?.scrollIntoView(); return row?.innerText`), 10_000)
     assert.match(text, /Fishball Desktop \S+ · \S+ 已下载/)
     assert.match(text, /重新启动以应用更新/)
+    await waitFor('the notice is out of the way', async () => await isSeen() === false, 5_000)
     await picture('3-settings')
-    await app.inPage(`document.querySelector('[role=dialog] button[class*=close]')?.click()`)
+    await app.inPage(`document.querySelector('[role=dialog] button[class*=close]').click()`)
+    await waitFor('the notice is there again', isSeen, 5_000)
+    assert.match((await notice())[0], /已下载/)
     return text
   })
   await step('the user closes the question for the password: everything stays as it is', async () => {

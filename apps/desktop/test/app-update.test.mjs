@@ -274,8 +274,11 @@ async function shown(t, { result, server, version = '1.6.0', told, isOn = false 
   const notices = []
   const dialogs = []
   const opened = []
+  let view
   class WebContentsView {
     webContents = Object.assign(new EventEmitter(), { loadURL: async (url) => { const html = decodeURIComponent(url); notices.push({ text: /role="status">(.*?)<\/div>/.exec(html)[1].replaceAll('&#38;', '&'), buttons: [...html.matchAll(/href="fishball-notice:(\w+)"/g)].map(([, name]) => name), press: (name) => this.webContents.emit('will-frame-navigate', { preventDefault() {}, url: `fishball-notice:${name}` }) }) }, close() {} })
+    constructor() { view = this }
+    setVisible(isVisible) { this.isVisible = isVisible }
     setBackgroundColor() {}
     setBounds() {}
   }
@@ -293,7 +296,7 @@ async function shown(t, { result, server, version = '1.6.0', told, isOn = false 
   await updates.begin({ id: '1.6.0_1.6.0', dsh: '0.4.0' }, undefined, Promise.resolve())
   const settle = async (ready) => { for (let i = 0; !ready() && i < 400_000; i++) await new Promise(setImmediate); for (let i = 0; i < 300; i++) await new Promise(setImmediate) }
   return {
-    updates, notices, dialogs, opened, paths, settle, answer,
+    updates, notices, dialogs, opened, paths, settle, answer, isSeen: () => view.isVisible,
     async look(ready = () => false) { let state; t.mock.timers.tick(5_000); await settle(() => ready() || state); return state },
   }
 }
@@ -312,6 +315,19 @@ test('a newer app and a newer Fishball are one notice, and its step is the one t
   const state = await updates.state()
   assert.deepEqual([state.version, state.text], ['Fishball 1.6.0，DSH 0.4.0', 'Fishball 1.7.0 已准备好，下次启动时生效'])
   assert.deepEqual([state.app, state.step], [{ version: 'Fishball Desktop 1.6.0', text: '可更新至 1.7.0' }, { action: 'page', label: '打开下载页' }])
+})
+
+test('a notice is out of sight while a dialog of the page is open, and is not lost', async (t) => {
+  const { look, notices, updates, isSeen } = await shown(t, { result: staged, server: await withList(t) })
+  updates.setCovered(true)
+  await look(() => notices.length > 0)
+  assert.equal(isSeen(), false, 'also one that comes meanwhile')
+  updates.setCovered(false)
+  assert.equal(isSeen(), true)
+  updates.setCovered(true)
+  assert.equal(isSeen(), false)
+  updates.setCovered(false)
+  assert.deepEqual([notices.length, isSeen()], [1, true])
 })
 
 test('a Fishball that needs a newer app leads to that app, and to the page where there is none', async (t) => {
