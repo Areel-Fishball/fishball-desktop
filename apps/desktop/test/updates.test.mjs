@@ -435,7 +435,7 @@ process.send({ kind: 'current' }, () => process.exit(0))`)
 test('every result has a text in both languages', () => {
   const kinds = ['current', 'staging', 'staged', 'shell', 'unfit', 'package', 'space', 'folder', 'error']
   for (const language of ['en-US', 'zh-CN']) for (const kind of kinds) assert.ok(statusText(textsFor(language), { kind, version: '2.0.0' }).length > 5)
-  assert.equal(statusText(textsFor('en'), { kind: 'unfit' }), 'New Fishball version requires a newer Fishball Desktop app')
+  assert.equal(statusText(textsFor('en'), { kind: 'unfit' }), 'Update Fishball Desktop first')
   for (const language of ['en-US', 'zh-CN']) for (const kind of ['none', 'unread', 'stagedBack']) assert.ok(statusText(textsFor(language), { kind, version: '2.0.0', time: 0 }).length >= 5)
   assert.equal(statusText(textsFor('zh'), { kind: 'unfit', version: '2.0.0-staging.1.aaaaaaa_2.0.0-staging.1.bbbbbbb' }), '测试版检查失败', 'the app is not to blame')
   assert.match(statusText(textsFor('zh-Hans'), { kind: 'staged', version: '2.0.0' }), /准备好/)

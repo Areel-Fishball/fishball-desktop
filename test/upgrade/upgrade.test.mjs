@@ -11,7 +11,7 @@ import { board, waitFor } from '../../packages/fishball-notifications/test/real-
 import { attach, chain, expectIntact, readJson, running, STAGE_TIMEOUT_MS, work } from './harness.mjs'
 import { OLD, packRegistry } from './registry.mjs'
 
-const SHELL_NOTICE = /New Fishball version requires a newer Fishball Desktop app/
+const SHELL_NOTICE = /Update Fishball Desktop first/
 const isKernel = (name) => /^\d/.test(name)
 /** The search after the start has had its answer, and time to act on it. Call `start` with it. */
 async function searched(registry) {
@@ -94,7 +94,7 @@ describe('kernel updates in the packaged app', { concurrency: 3 }, () => {
       await app.quit()
       app = await start(registry)
       t.diagnostic(`a start without the user's plugins: page in ${app.seconds.toFixed(1)} s`)
-      assert.match(await waitFor('a notice', app.notice), /Third-party plugins disabled/)
+      assert.match(await waitFor('a notice', app.notice), /Third-Party Plugins Disabled/)
       assert.deepEqual(readJson(paths.currentFile), { current: '2.0.1_2.0.0', ready: false, data: '2.0.1_2.0.0' })
       const names = (await board(app)).projects.map(({ name }) => name)
       assert.ok(['First project', 'Second project'].every((name) => names.includes(name)), 'the data is kept')
@@ -120,7 +120,7 @@ describe('kernel updates in the packaged app', { concurrency: 3 }, () => {
 
       registry.offer('damaged')
       assert.match((await app.checkForUpdates()).detail, /2\.0\.3 .*is being downloaded/)
-      await next(/2\.0\.3 .*was not installed: its download did not pass the checks/)
+      await next(/2\.0\.3 Failed Its Check/)
       assert.equal(readJson(paths.failedFile)[`2.0.3_${OLD.kernel}`].reason, 'package')
       await app.clickNotice('a')
 
