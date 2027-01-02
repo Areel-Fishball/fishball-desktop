@@ -5,6 +5,7 @@ import type { SidebarBrandMarkOwnerProps } from '@deepseek-ai/dsh-client-ui-side
 import { Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { FISH } from '../fish.ts'
 import { PRODUCT, rebrand } from '../product.ts'
+import { LOOK } from './look.ts'
 import type { Observable } from './observable.ts'
 import type { TestVersion } from './test-version.ts'
 
@@ -46,8 +47,6 @@ function rename(component: FunctionComponent<object>): ComponentType<object> {
 
 const never = () => () => {}
 const nothing = () => undefined
-/** Past the end of the logo, which fishball-core draws wider than its box. */
-const TAG = { marginLeft: 16 }
 
 /**
  * The sidebar name. fishball-core's logo has "Deepseek Harness" written into it, and also carries the button's
@@ -62,6 +61,6 @@ export function createBrandName(entries: Observable<readonly StoredEntry[]>, tes
     // An entry with injected props needs DSH's renderer, so it cannot be rendered from here.
     const name = !next || next.inject || next.store || next.locale || !isPlainFunction(next.component) ? PRODUCT : createElement(rename(next.component), props)
     if (!test || !state?.isTest) return name
-    return <>{name}<span title={state.version} data-fishball-test-tag="" style={TAG}><Tag tone="warning">{test.label()}</Tag></span></>
+    return <>{name}<span title={state.version} data-fishball-test-tag="" className={LOOK.badge}><Tag tone="warning">{test.label()}</Tag></span></>
   }
 }

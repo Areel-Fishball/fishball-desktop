@@ -1,34 +1,29 @@
 <!doctype html>
 <meta charset="utf-8">
 <!-- Only the script below runs here: the page is part of the app and shows no text from elsewhere except as text. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Fishball Desktop</title>
+<link rel="stylesheet" href="look.css">
 <style>
-  :root { color-scheme: light dark }
-  * { box-sizing: border-box }
-  /* No background: the window's own colour shows. */
-  body { margin: 0; height: 100vh; display: grid; place-items: center; font: 14px/1.5 system-ui; color: light-dark(#0f1115, #f0f0f3); -webkit-app-region: drag; cursor: default; user-select: none }
   main { width: min(400px, calc(100vw - 48px)); display: grid; justify-items: center; text-align: center }
-  h1 { margin: 20px 0 0; font-size: 20px; line-height: 28px; font-weight: 600 }
-  p { margin: 6px 0 0; min-height: 21px; color: light-dark(#61666b, #adadb3); font-variant-numeric: tabular-nums }
-  h1, p, progress, nav { transition: opacity .2s }
-  main.leaving > :not(svg), main.changing > :is(h1, p, nav) { opacity: 0 }
+  h1 { margin: var(--space-20) 0 0; font: var(--font-title) }
+  p { margin: var(--space-6) 0 0; min-height: 22px; font-variant-numeric: tabular-nums }
+  .leaving > .fades, .changing > .fades:not(progress), .fades[hidden] { opacity: 0 }
   svg { overflow: visible }
   rect { transform-origin: 15.6px 8.4px }
-  progress { appearance: none; width: 100%; height: 4px; margin-top: 24px; border: 0 }
-  progress::-webkit-progress-bar { background: light-dark(#ececf0, #2f2f33); border-radius: 2px }
-  progress::-webkit-progress-value { background: #ec0a6e; border-radius: 2px; transition: width .4s }
-  progress[hidden] { display: block; opacity: 0 }
-  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24px; min-height: 32px }
-  a { -webkit-app-region: no-drag; font-size: 13px; line-height: 31px; padding: 0 14px; border-radius: 10px; border: .5px solid light-dark(#d9d9de, #48484d); color: inherit; text-decoration: none; cursor: default }
-  a.main { border-color: transparent; background: light-dark(#0f1115, #f0f0f3); color: light-dark(#fff, #0f1115) }
-  a.quiet { border-color: transparent; color: light-dark(#61666b, #adadb3) }
-  @media (prefers-reduced-motion: reduce) { h1, p, progress, nav, progress::-webkit-progress-value { transition: none } }
-  a:focus-visible { outline: 2px solid #ec0a6e; outline-offset: 2px }
+  progress { appearance: none; width: 100%; height: 4px; margin-top: var(--space-24); border: 0 }
+  progress::-webkit-progress-bar { background: var(--fill); border-radius: var(--radius-bar) }
+  progress::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-bar); transition: width .4s }
+  /* It keeps its place while it is not shown. */
+  progress[hidden] { display: block }
+  nav { justify-content: center; margin-top: var(--space-24); min-height: 32px }
+  nav .button { -webkit-app-region: no-drag }
+  @media (prefers-reduced-motion: reduce) { progress::-webkit-progress-value { transition: none } }
 </style>
+<body class="window">
 <main>
-  <svg width="88" height="88" viewBox="1.6 4.6 17.8 17.8" aria-hidden="true"><path d="M7.4 16.6 L7.4 9.9 L11.3 5.6 L18.4 5.6 L18.4 12.7 L14.1 16.6 Z M7.4 16.6 L2.6 21.4 L7.4 21.4 Z" fill="currentColor"/><g fill="#EC0A6E"><rect x="14.6" y="7.4" width="2" height="2"/><rect x="14.6" y="7.4" width="2" height="2"/></g></svg>
-  <h1 role="status"></h1><p></p><progress max="1"></progress><nav></nav>
+  <svg width="88" height="88" viewBox="1.6 4.6 17.8 17.8" aria-hidden="true"><path d="M7.4 16.6 L7.4 9.9 L11.3 5.6 L18.4 5.6 L18.4 12.7 L14.1 16.6 Z M7.4 16.6 L2.6 21.4 L7.4 21.4 Z" fill="currentColor"/><g fill="var(--accent)"><rect x="14.6" y="7.4" width="2" height="2"/><rect x="14.6" y="7.4" width="2" height="2"/></g></svg>
+  <h1 class="fades" role="status"></h1><p class="detail fades"></p><progress class="fades" max="1"></progress><nav class="buttons fades"></nav>
 </main>
 <script>
   // ---- The eye: two squares, moved by springs. A spring starts from the value and the speed on the screen, so no change jumps.
@@ -85,7 +80,7 @@
     const key = JSON.stringify(buttons)
     if (nav.dataset.key === key) return
     nav.dataset.key = key
-    nav.replaceChildren(...buttons.map(({ action, label, kind }) => Object.assign(document.createElement('a'), { href: `fishball-setup:${action}`, textContent: label, className: kind ?? '', draggable: false })))
+    nav.replaceChildren(...buttons.map(({ action, label, kind }) => Object.assign(document.createElement('a'), { href: `fishball-setup:${action}`, textContent: label, className: `button ${kind ?? ''}`, draggable: false })))
   }
   const show = (page) => {
     document.documentElement.lang = page.language

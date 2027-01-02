@@ -12,6 +12,10 @@
 html {
   --shell-strip: env(titlebar-area-height, 0px);
   --shell-controls: env(titlebar-area-x, 0px);
+  /* DSH's own distances: above the sidebar's first row, beside the drawer's button, and beside the tabs of the right panel. */
+  --shell-above-row: 18px;
+  --shell-beside-button: 8px;
+  --shell-beside-tabs: 14px;
 }
 
 /* The one drag area. It is the first box of the page: later no-drag boxes are cut out of it. */
@@ -37,22 +41,22 @@ html::before {
 
 /* The sidebar's first row, as full sidebar, icon rail and drawer. It starts about 20px down by itself. */
 [data-window-drag]:has(> [data-sidebar-toggle]) {
-  margin-top: max(0px, var(--shell-strip) - 18px);
+  margin-top: max(0px, var(--shell-strip) - var(--shell-above-row));
 }
 
 /* Narrow window: the button that opens the drawer sits at the left edge, and pages keep `leading-clearance` free. */
 [data-shell-leading] {
-  margin-left: max(0px, var(--shell-controls) - 8px);
+  margin-left: max(0px, var(--shell-controls) - var(--shell-beside-button));
 }
 
 /* DSH sets the same value by a longer selector. */
 [data-sidebar-drawer] {
-  --dsh-frame-leading-clearance: calc(48px + max(0px, var(--shell-controls) - 8px)) !important;
+  --dsh-frame-leading-clearance: calc(48px + max(0px, var(--shell-controls) - var(--shell-beside-button))) !important;
 }
 
 /* The right panel can cover the whole window, tabs included. */
 [data-sidebar-right-panel='fullscreen'] [data-dockkit-strip] {
-  padding-left: max(14px, var(--shell-controls));
+  padding-left: max(var(--shell-beside-tabs), var(--shell-controls));
 }
 
 /* The controls are wider than the icon rail. Let the rail start below them, or its edge runs through the last one. */

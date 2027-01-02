@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, IconChevronDownOutlineRegular, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { LOOK } from '../../../generic/src/client/look.ts'
 import { MODELS_ROUTE, ROUTE, type Action, type Choice, type Models, type Status } from '../contract.ts'
 import type { LocaleKey } from './locales.ts'
 
@@ -31,7 +32,7 @@ function DefaultModel({ t, models, choose }: { t: (key: LocaleKey) => string, mo
     { id: keyOf(one), label: one.name },
   ])
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, lineHeight: '20px' }}>
+    <div className={LOOK.line}>
       <span>{t('model.default')}</span>
       <Menu
         open={isOpen} onClose={() => setOpen(false)} items={items} portal autoFocus minWidthFromAnchor {...chosen && { selectedId: chosen }}
@@ -96,26 +97,26 @@ export function LocalDshPage({ t }: { t: (key: LocaleKey) => string }) {
           : [act('start', 'retry', true), ...status?.problem === 'port' ? [act('move', 'move')] : [], ...status?.isUp ? [act('open', 'open'), act('stop', 'stop')] : []]
   const line = status === null ? t('state.unread') : status === undefined ? '' : status.step ? t(`step.${status.step}`) : status.copying ? t('copying') : t(`state.${status.state as Exclude<Status['state'], 'working'>}`)
   const canRemove = state !== undefined && state !== 'absent' && !isBusy
-  const small = { margin: 0, fontSize: 13, lineHeight: '20px', color: 'var(--dsw-alias-label-secondary)' }
+  const problem = `${LOOK.text} ${LOOK.error}`
   return (
-    <section data-local-dsh-state={state ?? ''} style={{ display: 'grid', gap: 14, maxWidth: 560, color: 'var(--dsw-alias-label-primary)' }}>
-      <h2 style={{ margin: 0, fontSize: 20, lineHeight: '28px', fontWeight: 600 }}>{t('title')}</h2>
-      <p style={small}>{t('lead')}</p>
-      <p style={small}>{t('copy')}</p>
-      <div role="status" style={{ fontSize: 14, lineHeight: '22px', fontWeight: 600 }}>{line}</div>
-      {status?.problem && <p role="alert" style={{ ...small, color: 'var(--dsw-alias-state-error-primary)' }}>{t(`problem.${status.problem}`)}</p>}
-      {status?.missing && <p role="alert" style={small}>{t('missing')} {status.missing.join(', ')}</p>}
-      {needsModel && !(canChoose && status.model === 'none') && <p role="alert" style={small}>{t(`model.${status.model as 'none' | 'login'}`)}</p>}
+    <section data-local-dsh-state={state ?? ''} className={LOOK.page}>
+      <h2 className={LOOK.heading}>{t('title')}</h2>
+      <p className={LOOK.text}>{t('lead')}</p>
+      <p className={LOOK.text}>{t('copy')}</p>
+      <div role="status" className={LOOK.state}>{line}</div>
+      {status?.problem && <p role="alert" className={problem}>{t(`problem.${status.problem}`)}</p>}
+      {status?.missing && <p role="alert" className={LOOK.text}>{t('missing')} {status.missing.join(', ')}</p>}
+      {needsModel && !(canChoose && status.model === 'none') && <p role="alert" className={LOOK.text}>{t(`model.${status.model as 'none' | 'login'}`)}</p>}
       {canChoose && <DefaultModel t={t} models={models} choose={(choice) => void choose(choice)} />}
-      {canChoose && isRefused && <p role="alert" style={{ ...small, color: 'var(--dsw-alias-state-error-primary)' }}>{t('model.failed')}</p>}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      {canChoose && isRefused && <p role="alert" className={problem}>{t('model.failed')}</p>}
+      <div className={LOOK.line}>
         {buttons}
         {canRemove && !isAsking && <Button variant="ghost" size="sm" data-local-dsh-action="ask-remove" onClick={() => setAsking(true)}>{t('remove')}</Button>}
       </div>
       {canRemove && isAsking && (
-        <div style={{ display: 'grid', gap: 8 }}>
-          <p style={small}>{t('remove.ask')}</p>
-          <div style={{ display: 'flex', gap: 8 }}>
+        <div className={LOOK.group}>
+          <p className={LOOK.text}>{t('remove.ask')}</p>
+          <div className={LOOK.line}>
             <Button variant="outline" size="sm" data-local-dsh-action="remove" onClick={() => void press('remove', { confirmed: true })}>{t('remove.yes')}</Button>
             <Button variant="ghost" size="sm" onClick={() => setAsking(false)}>{t('remove.no')}</Button>
           </div>

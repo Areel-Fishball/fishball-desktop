@@ -2,6 +2,7 @@
  * All updates, as the user sees them: starts the process that looks for a kernel (update-worker.mjs), looks for a newer app at the same times
  * (app-update.mjs), and tells of both in the menu, a dialog and one small notice. Nothing in a kernel looks for updates of its own.
  */
+import { readFileSync } from 'node:fs'
 import { appBuildsUrl, createAppUpdate } from './app-update.mjs'
 import { askPage } from './navigation.mjs'
 import { keepCurrent, readJson, writeJson } from './runtimes.mjs'
@@ -134,18 +135,17 @@ export const statusText = (texts, status) => texts[status.kind === 'unfit' && !i
 const escape = (text) => text.replace(/[&<>"]/g, (character) => `&#${character.charCodeAt(0)};`)
 const ACTION = 'fishball-notice:'
 const MENU_ITEM = 'use-test-versions'
+/** As text, since the notice is a page without an address, which can load no file. */
+const LOOK = readFileSync(new URL('look.css', import.meta.url), 'utf8')
 /** A page of its own, without scripts. Its links only tell the app which one was clicked. */
 const noticePage = (text, buttons) => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Fishball Desktop</title><style>
-:root { color-scheme: light dark }
-body { margin: 0; height: 100vh; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between;
-  font: 13px/1.4 system-ui; color: light-dark(#222, #eee); background: light-dark(#fff, #2a2a2d); border: 1px solid light-dark(#d5d5da, #48484d); border-radius: 10px; cursor: default; user-select: none }
-nav { display: flex; justify-content: flex-end; gap: 8px }
-a { padding: 3px 10px; border-radius: 6px; color: inherit; text-decoration: none; background: light-dark(#ececf0, #3c3c41) }
-a.main { color: #fff; background: #2f6fed }
-</style><div role="status">${escape(text)}</div><nav>${buttons.map(([action, label]) => `<a href="${ACTION}${action}"${action === 'close' ? '' : ' class="main"'}>${escape(label)}</a>`).join('')}</nav>`)}`
+${LOOK}
+body { height: 100vh; padding: var(--space-12); display: flex; flex-direction: column; justify-content: space-between; font: var(--font-small); background: var(--fill); border-radius: var(--radius) }
+nav { justify-content: flex-end }
+</style><body class="fades"><div role="status">${escape(text)}</div><nav class="buttons">${buttons.map(([action, label]) => `<a href="${ACTION}${action}" class="button${action === 'close' ? '' : ' main'}">${escape(label)}</a>`).join('')}</nav>`)}`
 /** Below the page's header row. At the bottom it would cover the button that sends a message. */
-const NOTICE = { width: 340, height: 104, right: 16, top: 56 }
+const NOTICE = { width: 340, height: 124, right: 16, top: 56 }
 
 /**
  * @param {object} options

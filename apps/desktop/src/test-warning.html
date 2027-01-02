@@ -1,33 +1,27 @@
 <!doctype html>
 <meta charset="utf-8">
 <!-- Only the script below runs here: the page is part of the app and shows no text from elsewhere except as text. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Fishball Desktop</title>
+<link rel="stylesheet" href="look.css">
 <style>
-  :root { color-scheme: light dark }
-  * { box-sizing: border-box }
-  body { margin: 0; font: 14px/1.5 system-ui; color: light-dark(#0f1115, #f0f0f3); background: light-dark(#fff, #151517); cursor: default; user-select: none }
-  main { padding: 24px }
-  h1 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600 }
-  p { margin: 8px 0 0 }
-  fieldset { margin: 20px 0 0; padding: 0; border: 0 }
-  fieldset[hidden] { display: none }
-  legend { padding: 0; color: light-dark(#61666b, #adadb3) }
-  label { display: flex; align-items: center; gap: 8px; margin-top: 8px }
-  input { margin: 0; accent-color: #ec0a6e }
-  nav { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px }
-  button { font: inherit; font-size: 13px; line-height: 31px; padding: 0 14px; border-radius: 10px; border: .5px solid light-dark(#d9d9de, #48484d); background: none; color: inherit; cursor: default; font-variant-numeric: tabular-nums }
-  button.main { border-color: transparent; background: light-dark(#0f1115, #f0f0f3); color: light-dark(#fff, #0f1115) }
-  button.main:disabled { background: light-dark(#ececf0, #2f2f33); color: light-dark(#61666b, #adadb3) }
-  :is(button, input):focus-visible { outline: 2px solid #ec0a6e; outline-offset: 2px }
+  body { background: var(--page) }
+  main { padding: var(--space-24) }
+  h1 { margin: 0; font: var(--font-heading) }
+  p { margin-top: var(--space-8) }
+  fieldset { margin: var(--space-20) 0 0; padding: 0; border: 0 }
+  legend { padding: 0 }
+  label { display: flex; align-items: center; gap: var(--space-8); margin-top: var(--space-8) }
+  input { margin: 0; accent-color: var(--accent) }
+  nav { justify-content: flex-end; margin-top: var(--space-24) }
 </style>
 <main role="alertdialog" aria-labelledby="title" aria-describedby="detail">
   <h1 id="title"></h1><p id="detail"></p>
-  <fieldset hidden><legend></legend>
+  <fieldset hidden><legend class="detail"></legend>
     <label><input type="radio" name="data" value="now" checked><span></span></label>
     <label><input type="radio" name="data" value="then"><span></span></label>
   </fieldset>
-  <nav><button id="cancel"></button><button id="confirm" class="main" disabled></button></nav>
+  <nav class="buttons"><button id="cancel" class="button"></button><button id="confirm" class="button main" disabled></button></nav>
 </main>
 <script>
   const [h1, detail, choice, question, now, then, cancel, confirm] = document.querySelectorAll('h1, p, fieldset, legend, span, button')

@@ -9,6 +9,7 @@ import { BrandMark, createBrandName } from './Brand.tsx'
 import { createDeveloperOptions } from './DeveloperOptions.tsx'
 import { rebrandDictionaries } from './dictionaries.ts'
 import { en, NS, zh, type LocaleKey } from './locales.ts'
+import { addLook } from './look.ts'
 import { SkipNotice } from './SkipNotice.ts'
 import { bridge, createTestVersion } from './test-version.ts'
 import { rebrandTitle } from './title.ts'
@@ -36,6 +37,7 @@ export function apply(ctx: Context): void {
     ctx.slots.register({ name: 'sidebar.brand.mark', priority: PRIORITY.fallback }, BrandMark))
   ctx.slots.inject('conversation.hero.brand.mark', () =>
     ctx.slots.register({ name: 'conversation.hero.brand.mark', priority: PRIORITY.fallback }, BrandMark))
+  ctx.effect(() => addLook(document), 'fishball-generic: look')
   const app = bridge()
   const testVersion = app && createTestVersion(app)
   if (testVersion) ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'fishball-generic: developer options')
