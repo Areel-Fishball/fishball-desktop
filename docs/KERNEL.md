@@ -185,11 +185,14 @@ DSH's stores take a record with a higher number for one that is not there. So th
 | to a test version | The app first copies the whole DSH home to `data-copies/before-<time>`. On a Mac this takes no space until something changes. The same before a test version with a higher number than the last one |
 | back to a release that came out meanwhile, with at least the test version's number | It goes on. The copy is removed once the release runs |
 | back to the release from before, or to one with a lower number | The copy takes its place again, and what the test version had moves to `data-copies/test-<time>`. The app says so, with the day and the time, before the user restarts |
-| to a test version once more | The app asks which data to use, if there is some from a test version. The other one is kept |
+| to a test version once more | The warning below also asks which data to use, if there is some from a test version. The other one is kept |
 
 Only the user removes a `test-` copy. Nothing outside the DSH home is copied, such as the project folders that sessions work in. A change of homes that is cut short is finished by the next start.
 
-**A test version that does not start** is treated as any update: once more without the user's plugins, then Fishball stays closed. The message has one more button, which switches the option off and downloads the
+**The warning** (`test-warning.mjs`) comes before both ways, wherever they begin: the switch in the settings and in the menu, the download page, and the message that a test version does not start. It says that what was done with the
+test version may be lost after the way back, and its button works only after 5 seconds. Until the user agrees nothing changes. It says "may": the data is kept as the table says, but a release cannot always read it.
+
+**A test version that does not start** is treated as any update: once more without the user's plugins, then Fishball stays closed. The message has one more button, which, after the warning, switches the option off and downloads the
 release. So has the download page.
 
 **One that needs a newer app** leads to the app's own test version, see "The app itself".

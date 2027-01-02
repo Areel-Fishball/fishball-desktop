@@ -19,7 +19,8 @@ const CLOCK_MS = 3_600_000
 /** How long a notice of a newer app that was put off stays away. The menu always tells. */
 const REMIND_MS = 7 * EVERY_MS
 const isWindows = process.platform === 'win32'
-const when = (time, language) => new Date(time).toLocaleString(language, { month: language === 'zh' ? 'long' : 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+/** A day and a time, for people. */
+export const when = (time, language) => new Date(time).toLocaleString(language, { month: language === 'zh' ? 'long' : 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const TEXTS = {
   en: {
     menu: 'Check for Updates…',
@@ -47,9 +48,6 @@ const TEXTS = {
     withoutPlugins: 'Third-party plugins disabled. Turn off or uninstall the one that causes trouble on the Plugins page, then restart to load the others.',
     developer: 'Developer Options',
     useTest: 'Use Test Versions',
-    whichData: 'Which data should the test version use?',
-    dataNow: 'Current Data',
-    dataThen: ({ time }) => `Test Version’s Data (${when(time, 'en')})`,
     /** What a newer app comes to, by the kinds in app-update.mjs. */
     app: {
       current: () => 'Up to Date',
@@ -100,9 +98,6 @@ const TEXTS = {
     withoutPlugins: '已禁用第三方插件。请在插件页里关掉或卸载出问题的那个，再重启以加载其余的。',
     developer: '开发者选项',
     useTest: '使用测试版',
-    whichData: '测试版使用哪份数据？',
-    dataNow: '当前数据',
-    dataThen: ({ time }) => `测试版数据（${when(time, 'zh')}）`,
     app: {
       current: () => '已是最新版本',
       none: () => '暂无此系统的安装包',
@@ -162,9 +157,10 @@ const NOTICE = { width: 340, height: 104, right: 16, top: 56 }
  * @param {string} [options.builds] another place for what comes from GitHub, for tests
  * @param {string} [options.registry] another registry, for tests
  * @param {() => import('electron').BrowserWindow | undefined} options.getWindow
+ * @param {ReturnType<typeof import('./test-warning.mjs').createTestWarning>} options.askAboutTest the warning before the user goes to test versions or back
  * @param {() => void} [options.onChange] what `state` says is another thing now
  */
-export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version = () => app.getVersion(), registry, builds = process.env.FISHBALL_TEST_BUILDS, getWindow, onChange = () => {} }) {
+export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version = () => app.getVersion(), registry, builds = process.env.FISHBALL_TEST_BUILDS, getWindow, askAboutTest, onChange = () => {} }) {
   let kernel
   let status
   let worker
@@ -178,11 +174,11 @@ export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, sess
   const appUpdate = createAppUpdate({ electron: { app, autoUpdater, session }, paths, appFolder, build, base: appBuildsUrl(builds, registry), wantsTest: () => wantsTest(paths), onChange })
 
   /** The page's language, which the user can set in DSH, or else the system's. */
-  async function texts() {
+  async function language() {
     const window = getWindow()
-    const page = window && await askPage(window, 'document.documentElement.lang')
-    return textsFor(page || app.getLocale())
+    return (window && await askPage(window, 'document.documentElement.lang')) || app.getLocale()
   }
+  const texts = async () => textsFor(await language())
 
   function closeNotice() {
     if (!notice) return
@@ -365,16 +361,10 @@ export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, sess
   async function useTest(isOn) {
     if (!kernel || isOn === wantsTest(paths)) return
     const left = isOn && !isTest(kernel.id) ? dataOfTest(paths) : undefined
-    let restore = false
-    if (left) {
-      const words = await texts()
-      const window = getWindow()
-      const options = { type: 'question', message: words.whichData, buttons: [words.dataNow, words.dataThen(left), words.cancel], defaultId: 2, cancelId: 2, noLink: true }
-      const { response } = await (window?.isVisible() ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options))
-      if (response === 2) return
-      restore = response === 1
-    }
-    setWantsTest(paths, isOn, { restore })
+    const answer = await askAboutTest({ isOn, left, language: await language() })
+    // Two presses share one answer.
+    if (!answer || stopped || isOn === wantsTest(paths)) return
+    setWantsTest(paths, isOn, answer)
     // What has been downloaded so far is of the other kind.
     if (isTest(kernel.id) === isOn) keepCurrent(paths, kernel.id)
     const old = worker
@@ -388,16 +378,24 @@ export function createUpdates({ electron: { app, autoUpdater, dialog, Menu, sess
     if (!stopped) await check(true)
   }
   const refreshMenu = () => { const item = Menu?.getApplicationMenu()?.getMenuItemById(MENU_ITEM); if (item) item.checked = wantsTest(paths) }
-  const switchTo = (isOn) => useTest(isOn).catch((error) => console.error(`the developer option was not changed: ${error.message}`)).finally(() => { refreshMenu(); onChange() })
+  const switchTo = (isOn) => {
+    const done = useTest(isOn).catch((error) => console.error(`the developer option was not changed: ${error.message}`)).finally(() => { refreshMenu(); onChange() })
+    // The click has already changed the menu's tick, and the user has not agreed yet.
+    refreshMenu()
+    return done
+  }
 
   return {
     state,
     useTest: switchTo,
     steps,
-    /** From the message that a test version does not run: the next start downloads the release. */
-    release() {
+    /** From the message that a test version does not run: the next start downloads the release. @returns {Promise<boolean>} whether the user wants that */
+    async release() {
+      const answer = await askAboutTest({ isOn: false, language: app.getLocale() })
+      if (!answer || stopped) return false
       setWantsTest(paths, false)
       again()
+      return true
     },
     /** Before the app is ready, Electron does not know the language. */
     get menuItems() {

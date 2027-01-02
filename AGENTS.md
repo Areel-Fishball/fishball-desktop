@@ -76,7 +76,7 @@ One check runs by hand:
 | The kernel package | `kernel`, `scripts/package-kernel.mjs`, `scripts/lib/kernel*.mjs` |
 | Its download and updates in the app | `apps/desktop/src/{boot,check,cover,installer,runtimes,setup,signatures,state,update-worker,updates,versions,worker}.mjs`, `test/upgrade` |
 | Updates of the app itself | `apps/desktop/src/app-update.mjs`, `scripts/list-app.mjs` |
-| Test versions | `apps/desktop/src/{developer-options,test-builds,test-version}.mjs`, `packages/generic/src/client/{DeveloperOptions.tsx,test-version.ts}`, `scripts/{pack-staging,staging-release}.mjs`, `.github/workflows/staging.yml` |
+| Test versions | `apps/desktop/src/{developer-options,test-builds,test-version,test-warning}.mjs`, `packages/generic/src/client/{DeveloperOptions.tsx,test-version.ts}`, `scripts/{pack-staging,staging-release}.mjs`, `.github/workflows/staging.yml` |
 | Tests of everything together | `test`, with the shared home, host and browser setup in `test/browser/host.mjs` |
 | The synthetic home that tests start in | `packages/contract` |
 

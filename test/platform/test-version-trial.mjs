@@ -140,6 +140,33 @@ async function create(name) {
   const { result } = await running.say(createProject(name))
   assert.equal(JSON.parse(await result()).project.name, name)
 }
+const wants = () => readJson(paths.testFile)?.test === true
+/** The app's page with this file, in any window of it. */
+const inAppPage = (file, source) => running.inMain(`const page = electron.webContents.getAllWebContents().find((item) => item.getURL().endsWith(${JSON.stringify(file)})); return page && !page.isLoading() ? page.executeJavaScript(${JSON.stringify(source)}) : undefined`)
+const inWarning = (source) => inAppPage('/test-warning.html', source)
+const warningIsOpen = () => running.inMain(`return electron.BrowserWindow.getAllWindows().filter((item) => item.webContents?.getURL()?.endsWith('/test-warning.html') && item.isVisible()).length === 1`)
+const warningIsGone = () => waitFor('the warning is gone', () => running.inMain(`return !electron.webContents.getAllWebContents().some((item) => item.getURL()?.endsWith('/test-warning.html'))`), 10_000)
+/** What the warning says, once it is there. */
+async function warning(name) {
+  await waitFor('the warning', warningIsOpen, 20_000)
+  const text = await inWarning(`document.querySelector('main').innerText`)
+  if (name) {
+    await sleep(500)
+    const png = await running.inMain(`const window = electron.BrowserWindow.getAllWindows().find((item) => item.webContents?.getURL()?.endsWith('/test-warning.html')); return (await window.webContents.capturePage()).toPNG().toString('base64')`)
+    writeFileSync(join(results, `${name}.png`), Buffer.from(png, 'base64'))
+  }
+  return text
+}
+async function cancelWarning(source = `document.querySelector('#cancel').click()`) { await warning(); await inWarning(`{ ${source}; 0 }`); await warningIsGone() }
+/** Presses the button all the time, as somebody in a hurry does. @returns {Promise<number>} the seconds until it did something */
+async function agree({ then = false, name, isGone = warningIsGone } = {}) {
+  await warning(name)
+  const since = Date.now()
+  if (then) await inWarning(`document.querySelector('[value=then]').click()`)
+  await inWarning(`{ setInterval(() => document.querySelector('#confirm').click(), 50); 0 }`)
+  await isGone()
+  return Math.round((Date.now() - since) / 100) / 10
+}
 const copies = () => (existsSync(paths.copies) ? readdirSync(paths.copies).map((name) => name.split('-')[0]).sort() : [])
 async function picture(name) {
   const { result } = await running.page.send('Page.captureScreenshot', { format: 'png' })
@@ -182,13 +209,22 @@ try {
   })
   await step('switched on in the menu: it is downloaded while the release runs', async () => {
     await pressInMenu()
+    const said = await warning('0-warning')
+    assert.match(said, /要使用测试版吗？[^]*可能会丢失[^]*取消[^]*使用测试版（\d）/)
+    assert.equal(await inWarning('document.activeElement.id'), 'cancel')
+    assert.equal(await isChecked(), false, 'the menu waits for the answer too')
+    await cancelWarning(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
+    assert.equal(wants(), false)
+    await pressInMenu(); await inPage('on')
+    const seconds = await agree()
+    assert.ok(seconds > 4 && seconds < 9, `${seconds} s`)
     const text = await told(/已准备好/)
     assert.match(text, new RegExp(`${number} 测试版 ${commit}`))
     assert.equal(await isChecked(), true)
     assert.deepEqual(copies(), [], 'nothing is copied before the restart')
     await picture('1-ready')
     await quit()
-    return text
+    return { said, seconds, text }
   })
   await step('the test version runs with the data, and a copy is kept', async () => {
     const now = await open()
@@ -225,30 +261,38 @@ try {
   })
   await step('switched off in the page: the older release comes back with the data from before, and the other data is kept', async () => {
     await inPage('off')
+    const said = await warning('3-way-back')
+    await cancelWarning()
+    assert.deepEqual([wants(), await isChecked()], [true, true])
+    await inPage('off')
+    await agree()
     const text = await told(/重启后换回/)
     await quit()
     assert.deepEqual(await open(), release)
     assert.deepEqual(await projects(), ['First project'])
     assert.deepEqual(copies(), ['test'])
     assert.equal(await title(), PRODUCT_NAME)
-    return text
+    return { said, text }
   })
   await step('switched on again, with the data that the test version had', async () => {
-    await running.inMain('globalThis.answer = 1')
     await pressInMenu()
+    const said = await warning('4-which-data')
+    assert.match(said, /当前数据[^]*测试版数据（/)
+    await agree({ then: true })
     await told(/22aaaaa.*已准备好/)
-    const [dialog] = await running.inMain('return dialogs')
+    assert.deepEqual(await running.inMain('return dialogs'), [], 'one window for both questions')
     await quit()
     assert.match((await open()).core, /22aaaaa/)
     assert.deepEqual(await projects(), ['First project', 'Second project'])
     assert.deepEqual(copies(), ['before'])
-    return dialog
+    return said
   })
   await step('the release of that number is out: back to it with all data', async () => {
     Object.assign(npm.kernels, { [number]: { ...changedKernelOf(first.kernel, number) } })
     Object.assign(npm.cores, { [number]: packageOf(repack(first.core.data, number)) })
     npm.latest = npm.latestCore = number
     await inPage('off')
+    await agree()
     const text = await told(/已准备好/)
     await quit()
     assert.deepEqual(await open(), { core: number, kernel: number })
@@ -256,15 +300,30 @@ try {
     await waitFor('the copies for the way back are gone', () => copies().length === 0, 30_000) // in the background
     return text
   })
+  await step('the app quits while the warning is open, and nothing has changed', async () => {
+    await pressInMenu()
+    await warning()
+    await quit()
+    assert.equal(wants(), false)
+    await open()
+  })
   await step('a test version that does not run: the message has the way back, and the release opens with all data', async () => {
     const broken = { version: numbers('9.9.0', '33ccccc') }
     builds.core({ ...broken, data: repack(first.core.data, broken.version, CORE, breaks) })
     builds.kernel({ version: numbers('9.9.0', '33ddddd'), data: changedKernelOf(first.kernel, numbers('9.9.0', '33ddddd')).data })
     await pressInMenu()
+    await agree()
     await told(/33ccccc.*已准备好/)
     await quit()
     await start({ answer: 3 })
-    await waitFor('the button is pressed', () => existsSync(dialogFile) && readJson(paths.testFile).test === false, 120_000)
+    await waitFor('the button is pressed', () => existsSync(dialogFile), 120_000)
+    await warning()
+    assert.equal(wants(), true)
+    // Without a yes the message is there again, and its button is pressed again, so there is another warning at once.
+    await inWarning(`{ document.querySelector('#cancel').click(); 0 }`)
+    await waitFor('the message is there again', () => readJson(dialogFile).length === 2, 10_000)
+    // The app quits with the answer.
+    await agree({ name: '5-does-not-run', isGone: () => waitFor('the release is wanted', () => !wants(), 10_000) })
     running.main.close() // Node does not end while a debugger looks on
     await waitFor('the app has quit', () => running.child.exitCode !== null, 30_000)
     const dialog = readJson(dialogFile)[0]
@@ -278,6 +337,22 @@ try {
     assert.deepEqual(await projects(), ['First project', 'Second project'])
     await quit()
     return dialog
+  })
+  await step('no test version to download: the way back on the download page', async () => {
+    writeFileSync(paths.testFile, '{"test":true}')
+    writeFileSync(paths.againFile, '{}')
+    builds.files.clear()
+    await start()
+    const press = () => waitFor('the button on the download page', () => inAppPage('/setup.html', `(() => { const button = document.querySelector('a[href$=":release"]'); button?.click(); return !!button })()`), 60_000)
+    await press()
+    await cancelWarning()
+    assert.equal(wants(), true)
+    await press()
+    await agree()
+    await waitFor('the release is there again', () => !wants() && !existsSync(paths.againFile), DOWNLOAD_MS)
+    await running.connect(); await running.ready()
+    assert.deepEqual(await projects(), ['First project', 'Second project'])
+    await quit()
   })
 } catch { failed = true } finally {
   if (running) {

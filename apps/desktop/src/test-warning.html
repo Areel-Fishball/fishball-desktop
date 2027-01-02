@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Only the script below runs here: the page is part of the app and shows no text from elsewhere except as text. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Fishball Desktop</title>
+<style>
+  :root { color-scheme: light dark }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.5 system-ui; color: light-dark(#0f1115, #f0f0f3); background: light-dark(#fff, #151517); cursor: default; user-select: none }
+  main { padding: 24px }
+  h1 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600 }
+  p { margin: 8px 0 0 }
+  fieldset { margin: 20px 0 0; padding: 0; border: 0 }
+  fieldset[hidden] { display: none }
+  legend { padding: 0; color: light-dark(#61666b, #adadb3) }
+  label { display: flex; align-items: center; gap: 8px; margin-top: 8px }
+  input { margin: 0; accent-color: #ec0a6e }
+  nav { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px }
+  button { font: inherit; font-size: 13px; line-height: 31px; padding: 0 14px; border-radius: 10px; border: .5px solid light-dark(#d9d9de, #48484d); background: none; color: inherit; cursor: default; font-variant-numeric: tabular-nums }
+  button.main { border-color: transparent; background: light-dark(#0f1115, #f0f0f3); color: light-dark(#fff, #0f1115) }
+  button.main:disabled { background: light-dark(#ececf0, #2f2f33); color: light-dark(#61666b, #adadb3) }
+  :is(button, input):focus-visible { outline: 2px solid #ec0a6e; outline-offset: 2px }
+</style>
+<main role="alertdialog" aria-labelledby="title" aria-describedby="detail">
+  <h1 id="title"></h1><p id="detail"></p>
+  <fieldset hidden><legend></legend>
+    <label><input type="radio" name="data" value="now" checked><span></span></label>
+    <label><input type="radio" name="data" value="then"><span></span></label>
+  </fieldset>
+  <nav><button id="cancel"></button><button id="confirm" class="main" disabled></button></nav>
+</main>
+<script>
+  const [h1, detail, choice, question, now, then, cancel, confirm] = document.querySelectorAll('h1, p, fieldset, legend, span, button')
+  // The app closes the window at the first answer.
+  const answer = (action) => { location.href = `fishball-warning:${action}` }
+  cancel.onclick = () => answer('cancel')
+  confirm.onclick = () => answer(document.querySelector('input:checked').value)
+  addEventListener('keydown', ({ key }) => { if (key === 'Escape') answer('cancel') })
+
+  // ---- Called by the app.
+  let texts
+  /** @returns the height that the page needs */
+  function show(next) {
+    texts = next
+    document.documentElement.lang = texts.language
+    h1.textContent = texts.title
+    detail.textContent = texts.detail
+    cancel.textContent = texts.cancel
+    choice.hidden = !texts.choice
+    if (texts.choice) [question.textContent, now.textContent, then.textContent] = texts.choice
+    count(texts.seconds)
+    return Math.ceil(document.querySelector('main').getBoundingClientRect().height)
+  }
+  function count(left) {
+    confirm.textContent = left > 0 ? texts.wait.replace('%', left) : texts.confirm
+    // The button keeps its place under the pointer.
+    confirm.style.minWidth ||= `${confirm.getBoundingClientRect().width}px`
+    confirm.disabled = left > 0
+  }
+  /** Once the window can be seen. */
+  function start() {
+    cancel.focus()
+    let left = texts.seconds
+    const timer = setInterval(() => { count(--left); if (left <= 0) clearInterval(timer) }, 1_000)
+  }
+</script>

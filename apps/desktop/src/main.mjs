@@ -14,6 +14,7 @@ import { freeSpace } from './platform.mjs'
 import { chooseKernel, cleanUp, dataRuntime, HOST, nextRuntime, readJson } from './runtimes.mjs'
 import { createSetup, pageFor } from './setup.mjs'
 import { forgetWayBack, setWantsTest, wantsTest } from './test-version.mjs'
+import { createTestWarning } from './test-warning.mjs'
 import { createUpdates } from './updates.mjs'
 import { isTest, isTestVersion, nameOf, nameOfApp } from './versions.mjs'
 
@@ -146,8 +147,10 @@ nativeTheme.on('updated', () => {
 
 installNotifications({ electron: { app, ipcMain, Notification }, getOrigin: () => origin, getWindow: () => window, showWindow })
 
+const askAboutTest = createTestWarning({ electron: { app, BrowserWindow }, appFolder, getWindow: () => window })
 const updates = createUpdates({
   electron: { app, autoUpdater, dialog, Menu, session, shell, WebContentsView }, paths, appFolder, build, version: ownVersion, registry: process.env.FISHBALL_REGISTRY, getWindow: () => window,
+  askAboutTest,
   onChange: () => tellPage(),
 })
 const tellPage = installDeveloperOptions({ electron: { ipcMain }, getOrigin: () => origin, getWindow: () => window, updates })
@@ -217,7 +220,8 @@ async function reportFailure(error) {
   })
   if (response === 1) shell.showItemInFolder(paths.hostLog)
   if (response === 2) return updates.again()
-  if (response === 3) return updates.release()
+  // Without their yes the user is where they were.
+  if (response === 3) return await updates.release() ? undefined : reportFailure(error)
   app.quit()
 }
 
@@ -227,7 +231,7 @@ async function prepareKernel() {
   const canKeep = chooseKernel(paths, build) !== undefined
   if (canKeep && !again) return
   cover = createCover({ WebContentsView, window, colour: backgrounds[systemTheme()] })
-  setup = createSetup({ electron: { app, net, session, shell }, paths, appFolder, build, registry: process.env.FISHBALL_REGISTRY, again, canKeep, getView: () => cover.view })
+  setup = createSetup({ electron: { app, net, session, shell }, paths, appFolder, build, registry: process.env.FISHBALL_REGISTRY, again, canKeep, askAboutTest, getView: () => cover.view })
   cover.view.webContents.loadFile(setup.file).catch(() => {})
   cover.view.webContents.focus()
   const how = await setup.done

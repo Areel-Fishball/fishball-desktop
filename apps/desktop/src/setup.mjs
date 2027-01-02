@@ -85,17 +85,20 @@ export function pageFor(status, { language, canKeep = false }) {
  * @param {Pick<typeof import('electron'), 'app' | 'net' | 'session' | 'shell'>} options.electron
  * @param {boolean} options.again the kernel that is here is not used, but stays until the new copy is good
  * @param {boolean} options.canKeep whether there is one
+ * @param {ReturnType<typeof import('./test-warning.mjs').createTestWarning>} options.askAboutTest the warning before the user goes back to the release
  * @param {() => { webContents: import('electron').WebContents } | undefined} options.getView what shows the page
  * @returns {{ done: Promise<'installed' | 'kept' | 'stopped'>, stop: () => Promise<void>, file: string, draw: () => void }}
  *   `file`: the page, and `draw` fills it, which is needed again after it was loaded
  */
-export function createSetup({ electron: { app, net, session, shell }, paths, appFolder, build, registry, again, canKeep, getView }) {
+export function createSetup({ electron: { app, net, session, shell }, paths, appFolder, build, registry, again, canKeep, askAboutTest, getView }) {
   const { promise: done, resolve: end } = Promise.withResolvers()
   const file = join(appFolder, 'src/setup.html')
   let status = { kind: 'preparing' }
   let value = 0
   let worker
   let stopped = false
+  /** Nothing begins by itself while the user is asked about the way back. */
+  let isAsking = false
 
   const isShown = () => view?.webContents.getURL().endsWith('/src/setup.html')
   function draw() {
@@ -123,7 +126,7 @@ export function createSetup({ electron: { app, net, session, shell }, paths, app
   }
   async function waitForNetwork() {
     while (!stopped && !worker && status.kind === 'offline') {
-      if (net.isOnline()) return run(false)
+      if (!isAsking && net.isOnline()) return run(false)
       await sleep(ONLINE_MS)
     }
   }
@@ -138,7 +141,16 @@ export function createSetup({ electron: { app, net, session, shell }, paths, app
   const actions = {
     retry: () => run(true),
     quit: () => app.quit(),
-    release: async () => { await worker?.stop(); setWantsTest(paths, false); run(true) },
+    release: async () => {
+      if (isAsking) return
+      isAsking = true
+      const answer = await askAboutTest({ isOn: false, language: app.getLocale() })
+      isAsking = false
+      if (!answer || stopped) return
+      await worker?.stop()
+      setWantsTest(paths, false)
+      run(true)
+    },
     app: () => { shell.openExternal(appPage(wantsTest(paths))).catch(() => {}) },
     log: () => shell.showItemInFolder(paths.updateLog),
     keep: async () => { await worker?.stop(); finish('kept') },
