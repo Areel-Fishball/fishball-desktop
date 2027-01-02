@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, IconChevronDownOutlineRegular, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconChevronDownOutlineRegular, Menu, Modal, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LOOK } from '../../../generic/src/client/look.ts'
 import { MODELS_ROUTE, ROUTE, type Action, type Choice, type Models, type Status } from '../contract.ts'
 import type { LocaleKey } from './locales.ts'
@@ -111,17 +111,17 @@ export function LocalDshPage({ t }: { t: (key: LocaleKey) => string }) {
       {canChoose && isRefused && <p role="alert" className={problem}>{t('model.failed')}</p>}
       <div className={LOOK.line}>
         {buttons}
-        {canRemove && !isAsking && <Button variant="ghost" size="sm" data-local-dsh-action="ask-remove" onClick={() => setAsking(true)}>{t('remove')}</Button>}
+        {canRemove && <Button variant="ghost" size="sm" data-local-dsh-action="ask-remove" onClick={() => setAsking(true)}>{t('remove')}</Button>}
       </div>
-      {canRemove && isAsking && (
-        <div className={LOOK.group}>
-          <p className={LOOK.text}>{t('remove.ask')}</p>
-          <div className={LOOK.line}>
-            <Button variant="outline" size="sm" data-local-dsh-action="remove" onClick={() => void press('remove', { confirmed: true })}>{t('remove.yes')}</Button>
-            <Button variant="ghost" size="sm" onClick={() => setAsking(false)}>{t('remove.no')}</Button>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={canRemove && isAsking} onClose={() => setAsking(false)} closeLabel={t('remove.no')} title={t('remove.title')} description={t('remove.ask')}
+        footer={(
+          <>
+            <Button variant="outline" size="sm" data-modal-autofocus onClick={() => setAsking(false)}>{t('remove.no')}</Button>
+            <Button variant="primary" size="sm" data-local-dsh-action="remove" onClick={() => void press('remove', { confirmed: true })}>{t('remove.yes')}</Button>
+          </>
+        )}
+      />
     </section>
   )
 }

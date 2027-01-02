@@ -338,7 +338,7 @@ test('a Fishball that needs a newer app leads to that app, and to the page where
   t.mock.timers.reset()
   const second = await shown(t, { result: shell, server: await withList(t) })
   await second.look(() => second.notices.length > 0)
-  assert.deepEqual(second.notices.map(({ text, buttons }) => [text, ...buttons]), [['新版 Fishball 需要先更新 Fishball Desktop 应用', 'close', 'page']])
+  assert.deepEqual(second.notices.map(({ text, buttons }) => [text, ...buttons]), [['先更新 Fishball Desktop', 'close', 'page']])
 })
 
 test('an app that was put off is not brought up again for a week, and a newer Fishball still is', async (t) => {
