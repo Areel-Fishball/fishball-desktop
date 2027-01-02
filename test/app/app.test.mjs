@@ -58,7 +58,6 @@ async function openApp(t, options) {
   await page.locator('[data-fishball-guide-phase=open]').waitFor()
   assert.doesNotMatch(await page.locator('body').innerText(), /deepseek/i, 'the guide does not name DeepSeek')
   await skipGuide(page)
-  await page.locator('[data-fishball-guide-phase]').waitFor({ state: 'detached' })
   return {
     app, page, origin, outside, errors, dshHosts: proxy.hosts, connections: () => connections,
     resize: (width, height) => app.inMain(`electron.BrowserWindow.getAllWindows()[0].setContentSize(${width}, ${height})`),

@@ -134,8 +134,14 @@ export async function createSession(t, { locale = 'en-US' } = {}) {
 export const button = (page, name) => page.getByRole('button', { name, exact: true })
 export const tag = (page) => page.locator('[data-fishball-logo-tag]')
 
-/** Fishball's guide, which opens by itself in a new profile. */
-export const skipGuide = (page) => page.locator('[data-fishball-guide-skip]').click()
+/** Fishball's guide, which opens by itself in a new profile. Its Skip leads to the last page, where the button with the same mark closes it. */
+export async function skipGuide(page) {
+  const skip = '[data-fishball-guide-skip]'
+  await page.locator(skip).click()
+  await page.locator(`[data-fishball-guide-name=unready] ${skip}, [data-fishball-guide-name=say] ${skip}`).click()
+  // All swim home first.
+  await page.locator('[data-fishball-guide-phase]').waitFor({ state: 'detached' })
+}
 
 export async function addMockProvider(page, mock) {
   await button(page, 'Settings').click()

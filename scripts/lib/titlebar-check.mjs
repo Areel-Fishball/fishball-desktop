@@ -51,6 +51,14 @@ const click = (selector) => `(() => { const item = ${selector}; item?.click(); r
 const query = (selector) => `document.querySelector(${JSON.stringify(selector)})`
 const button = (text) => `[...document.querySelectorAll('button')].find((item) => item.innerText.trim() === ${JSON.stringify(text)})`
 
+/** Out of the guide: its Skip leads to the last page, where the button with the same mark closes it, and all swim home first. */
+const LEAVE_GUIDE = `(async () => {
+  const until = async (find) => { for (const end = Date.now() + 10_000; Date.now() < end; await new Promise((done) => setTimeout(done, 50))) { const found = find(); if (found) return found } }
+  for (const page of ['', ':is([data-fishball-guide-name=unready], [data-fishball-guide-name=say])'])
+    (await until(() => document.querySelector('[data-fishball-guide-phase=open]' + page + ' [data-fishball-guide-skip]')))?.click()
+  return !!await until(() => !document.querySelector('[data-fishball-guide-phase]'))
+})()`
+
 /**
  * @param {{ evaluate(expression: string): Promise<any>, resize(width?: number, height?: number): Promise<void> }} page
  * @param {() => Promise<void>} settle waits for DSH's animations
@@ -60,10 +68,10 @@ export async function checkTitlebar(page, settle) {
   const layouts = [
     // Fishball opens it in a new profile, and it covers everything else.
     ['first-run guide', undefined],
-    ['Plugins', button('Plugins'), query('[data-fishball-guide-skip]')],
+    ['Plugins', button('Plugins'), LEAVE_GUIDE],
     ['icon rail', query('[data-sidebar-toggle]')],
     ['full sidebar', query('[data-sidebar-toggle]')],
-    ['right panel', query('[data-sidebar-right-expand]'), button('Everything')],
+    ['right panel', query('[data-sidebar-right-expand]'), click(button('Everything'))],
     ['right panel, whole window', query('[data-sidebar-right-mode=fullscreen]')],
     ['right panel closed', query('[data-sidebar-right-toggle]')],
     ['narrow window', undefined],
@@ -77,7 +85,7 @@ export async function checkTitlebar(page, settle) {
     if (name === 'settings') await page.resize()
     await settle()
     if (await page.evaluate(click(button('Continue')))) await settle() // DSH's preview notice can come late
-    if (first) { await page.evaluate(click(first)); await settle() }
+    if (first) { await page.evaluate(first); await settle() }
     if (target && !await page.evaluate(click(target))) { failures.push(`${name}: its button was not found`); continue }
     await settle()
     failures.push(...(await page.evaluate(`(${inspect})(${JSON.stringify(['first-run guide', 'settings'].includes(name) ? DIALOG_LANDMARKS : LANDMARKS)})`) ?? ['no answer']).map((problem) => `${name}: ${problem}`))
