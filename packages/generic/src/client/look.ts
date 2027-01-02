@@ -9,8 +9,6 @@ export const LOOK = {
   error: 'fbd-error',
   /** Things in one line, which wraps where it is narrow. */
   line: 'fbd-line',
-  /** A group of its own with less room between its parts. */
-  group: 'fbd-group',
   /** A row as DSH draws its own in the settings: a name with words under it, and its controls at the end. */
   row: 'fbd-row', rowText: 'fbd-row-text', rowName: 'fbd-row-name', rowDetail: 'fbd-row-detail',
   /** The sign beside the name in the sidebar, past the end of the logo, which fishball-core draws wider than its box. */
@@ -25,7 +23,6 @@ export const LOOK_CSS = `
 .${LOOK.text} { margin: 0; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xs-13) }
 .${LOOK.text}.${LOOK.error} { color: var(--dsw-alias-state-error-primary) }
 .${LOOK.line} { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fbd-space-8); font: var(--dsw-font-xs-13) }
-.${LOOK.group} { display: grid; gap: var(--fbd-space-8) }
 .${LOOK.row} { display: flex; align-items: center; gap: var(--fbd-space-8); padding: var(--fbd-space-16) 0; border-bottom: .5px solid var(--dsw-alias-border-l2) }
 .${LOOK.rowText} { display: flex; flex: 1; flex-direction: column; gap: var(--fbd-space-4); min-width: 0; padding-right: var(--fbd-space-16) }
 .${LOOK.rowName} { color: var(--dsw-alias-label-primary); font: var(--dsw-font-s-14) }
