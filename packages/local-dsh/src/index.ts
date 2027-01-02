@@ -1,15 +1,14 @@
 /** Host half: keeps the local DSH, a second DSH that does Fishball's coding work. docs/LOCAL-DSH.md */
 import type { Context } from '@deepseek-ai/cordis'
 import type { HostConnectionHandle } from '@deepseek-ai/dsh-client-connection'
-import type {} from '@deepseek-ai/dsh-settings'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { startChild } from './host/child.ts'
 import { LocalDsh, type Targets } from './host/local-dsh.ts'
-import { readModels } from './host/models.ts'
+import { readCopy } from './host/copy.ts'
 import { createRoutes } from './host/routes.ts'
 
 export const name = 'fishball-local-dsh'
-export const inject = ['connection', 'credentials', 'settings', 'fishballInstance']
+export const inject = ['connection', 'credentials', 'configEditor', 'pluginManager', 'fishballInstance']
 
 declare module '@deepseek-ai/cordis' {
   interface Context { fishballInstance: { ui: { targets: Targets } } }
@@ -33,7 +32,7 @@ export function apply(ctx: Context): void {
       set: (ref, value) => ctx.credentials.set(credentialRef(ref), value),
       hasRecord: async (key) => (await ctx.credentials.listRecords()).some((record) => record.key === key),
     },
-    models: () => readModels(ctx),
+    copy: () => readCopy(ctx, dshHome),
     spawn: startChild,
     log,
   })

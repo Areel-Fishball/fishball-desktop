@@ -1,6 +1,6 @@
 /** The plugin's HTTP routes: what the local DSH does, and one for each button. An answer never waits for the work. */
 import type { ConnectionFetchRoute } from '@deepseek-ai/dsh-client-connection'
-import { ACTIONS, ROUTE, type Action } from '../contract.ts'
+import { ACTIONS, MODELS_ROUTE, ROUTE, type Action, type Choice } from '../contract.ts'
 import type { LocalDsh } from './local-dsh.ts'
 
 const HEADERS = { 'cache-control': 'no-store' }
@@ -25,7 +25,21 @@ export function createRoutes(local: LocalDsh, log: (message: string) => void): C
     await new Promise((done) => setImmediate(done))
     return json({ ok: true, ...local.status() })
   }
+  const models = async (): Promise<Response> => {
+    const answer = await local.models().catch((error: Error) => { log(`its models: ${error.message}`); return undefined })
+    return answer ? json({ ok: true, ...answer }) : json({ ok: false }, 409)
+  }
+  const choose = async (request: Request): Promise<Response> => {
+    const { provider, model } = (await request.json().catch(() => undefined) ?? {}) as Partial<Choice>
+    if (typeof provider !== 'string' || typeof model !== 'string') return json({ ok: false, code: 'invalid' }, 400)
+    try { await local.choose({ provider, model }) } catch (error) {
+      log(`its default model: ${(error as Error).message}`)
+      return json({ ok: false }, 409)
+    }
+    return models()
+  }
   return [
+    { path: MODELS_ROUTE, methods: ['GET', 'POST'], requestBody: 'buffered', fetch: (request) => (request.method === 'POST' ? choose(request) : models()) },
     { path: ROUTE, methods: ['GET'], requestBody: 'buffered', fetch: async () => json(local.status()) },
     ...ACTIONS.map((action): ConnectionFetchRoute => ({ path: `${ROUTE}/${action}`, methods: ['POST'], requestBody: 'buffered', fetch: (request) => press(action, request) })),
   ]

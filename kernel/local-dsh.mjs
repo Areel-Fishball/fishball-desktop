@@ -5,8 +5,9 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ownAgentsFolder } from './agents-folder.mjs'
+import { localAgentsFolder } from './agents-folder.mjs'
 import { endWithParent } from './lifetime.mjs'
+import { readTaken } from './local-dsh-taken.mjs'
 import { runDsh } from './run.mjs'
 
 const PROFILE = 'local'
@@ -14,7 +15,7 @@ const PROFILE = 'local'
 endWithParent()
 
 const here = realpathSync(dirname(fileURLToPath(import.meta.url)))
-ownAgentsFolder(process.env.DSH_HOME)
+localAgentsFolder(process.env.DSH_HOME, { take: !readTaken(process.env.DSH_HOME).isWhole })
 process.argv.splice(2, 0, '--profile', PROFILE, '--patch', join(here, 'local-dsh.patch.yml'))
 await runDsh({
   packages: join(dirname(here), 'node_modules'),

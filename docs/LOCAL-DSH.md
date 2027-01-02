@@ -8,7 +8,8 @@ Local DSH. It takes about 350 MB of memory while it runs. Fishball reaches it li
 | File | What it does |
 |---|---|
 | `kernel/local-dsh.mjs`, `.json`, `.patch.yml` | Start it, with a profile of its own (`local`): DSH's base, its web page and the connector |
-| `kernel/local-dsh-bridge.mjs` | Runs inside it. Takes the copy of Fishball's models once, sets the connector up and makes the token, over IPC |
+| `kernel/local-dsh-bridge.mjs` | Runs inside it. Takes over what is set up in Fishball's DSH once, says which models there are and makes the token, over IPC |
+| `kernel/local-dsh-copy.mjs`, `local-dsh-taken.mjs` | Write that copy, and note how far it is |
 | `packages/local-dsh` | Runs in Fishball: installs, starts, connects, stops and removes it, and has the settings page |
 | `kernel/lifetime.mjs` | Ends it with Fishball, however Fishball ends |
 
@@ -16,7 +17,7 @@ Local DSH. It takes about 350 MB of memory while it runs. Fishball reaches it li
 
 1. `prepare`: 200 MB must be free. `<DSH_HOME>/local-dsh.json` is written before anything else, so an installation that is cut short goes on at the next start.
 2. `start`: `kernel/local-dsh.mjs` with the home `<DSH_HOME>/local-dsh`, on 127.0.0.1 and a fixed port between 20000 and 29999.
-3. `pair`: a new one first gets a copy of Fishball's models, see below. Then it asks the connector for a token (`dshConnectorTokens.open`), always for the same entry, as the connector ties sessions to that. The token is the same one too, until it is lost or the address is a new one.
+3. `pair`: a new one first takes over Fishball's settings, see below. Then it asks the connector for a token (`dshConnectorTokens.open`), always for the same entry, as the connector ties sessions to that. The token is the same one too, until it is lost or the address is a new one.
 4. `connect`: Fishball's target list gets its address as a managed row, and may dial it from now on.
 
 They run one after the other in one queue, and each can be repeated. Two clicks at once are one start. Both folders lie in Fishball's own home.
@@ -45,16 +46,41 @@ While it is off, any program of the same computer can listen on its port. So Fis
 
 It needs a fishball-core with `targets.open`. With 1.4.0 the local DSH is not offered at all.
 
-## Its models
+## What it takes over from Fishball
 
-They are its own. `readModels` in `host/models.ts` reads Fishball's providers, the keys that they name and the default model, and the bridge writes them into the local DSH **once**, when it is new
-(`fishball-models.json` in its profile says that this is done). From then on nothing goes from one to the other, in either direction: turning it off and on, a restart and an update keep its own
-settings, and a key that is deleted in Fishball stays in the local DSH. Removing and installing it copies again.
+What the user has set up in Fishball's DSH, except Fishball itself, **once**, when it is new. From then on each has its own, and nothing goes from one to the other: turning it off and on,
+a restart and an update keep its settings. Removing and installing it copies again. `readCopy` in `host/copy.ts` reads it, and `kernel/local-dsh-copy.mjs` writes it through DSH's own
+settings, credentials and plugin manager. It only adds: what the user has set in the local DSH stays.
 
-They are written through DSH's own settings, not into `local-dsh.patch.yml`: DSH refuses to save a setting that such a file holds ("overridden").
+| What | Taken over |
+|---|---|
+| Model providers with their API keys | Yes |
+| Default model | Yes. Fishball's external agent becomes the same agent there |
+| Plugins from npm, a folder or Git | Yes: the same version, on or off, with their settings. One that is switched off comes without its settings, as DSH does not show them |
+| Plugins that come with DSH and are off at first | Those that are on |
+| MCP servers, and the settings of DSH's own parts | Yes, except those that Fishball sets for itself, such as the permission mode |
+| Stored secrets | Those that a copied setting names, and stored API keys of plugins |
+| Skills (`skills`) and `AGENTS.md` in the DSH home | Yes |
+| Rows that the user has written into the profile | Those that start there |
+| DSH-NTR with its agents, settings and known models | Yes, when it is on. The connector picks its version |
+| Account logins, also those of MCP servers | No. Two programs that renew the same login lock each other out |
+| Fishball's packages, tokens, connected DSHs, sessions and workspaces, ports | No. They belong to that one DSH |
+| What plugins store as their own data | No |
 
-Account logins are not copied, because two programs that renew the same login lock each other out. Without a model that it can use, the installation still finishes, and the guide and the
-settings say so and open its page, where Settings > Models has it.
+The settings come before `pair`. The plugins come after it is connected, one after another, so none of them keeps it from being used: `copying` in the state says that they are on the way, and
+`missing` names those that were not installed. One that failed for want of a network, time or space is tried again at the next start; any other failure is for the user to look at.
+
+`fishball-models.json` in its home says how far this is (`kernel/local-dsh-taken.mjs`), so a copy that is cut short goes on at the next start. A local DSH from before 1.6.0 had only the models:
+it gets the rest once, at its next start.
+
+They are not written into `local-dsh.patch.yml`: DSH refuses to save a setting that such a file holds ("overridden").
+
+## Its default model
+
+The guide and the settings page offer its models and its external agents (`…/models`). An agent is DSH's default model there with the provider `acp`, and the connector then gives a session
+that names neither an agent nor a model to that agent. DSH's own Models page does not offer agents, so they are chosen here.
+
+Without a model that it can use, the installation still finishes, and the guide and the settings say so and open its page, where Settings > Models has it.
 
 ## External agents
 
@@ -64,8 +90,8 @@ this DSH. The plugin is then one of the local DSH's own: a new kernel or app lea
 - **Its version follows the kernel's DSH.** The connector knows one tested version for each DSH. When a new kernel finds an older one, `#agentsFollow` in `host/local-dsh.ts` brings it
   to the tested one, at the start and before any work runs. One that is not installed stays so.
 - **Its list of agents is its own**, `<DSH_HOME>/local-dsh/dsh-ntr` (`DSH_NTR_STATE_DIR`), because the plugin keeps one file for the whole computer, and of two DSHs that run at
-  once the one that writes last wins: the other's agents and sessions are gone after its next start. Fishball's own DSH has one for the same reason, `<DSH_HOME>/dsh-ntr`. Each gets a copy of
-  the list that is there when it has none: Fishball's DSH of the user's in `~/.dsh/dsh-ntr`, the local one of that of Fishball's DSH (`kernel/agents-folder.mjs`).
+  once the one that writes last wins: the other's agents and sessions are gone after its next start. Fishball's own DSH has one for the same reason, `<DSH_HOME>/dsh-ntr`. Fishball's DSH
+  gets a copy of the user's in `~/.dsh/dsh-ntr` when it has none, and the local one takes over once what it lacks of that of Fishball's DSH (`kernel/agents-folder.mjs`).
 
 ## Its sign-in page
 
@@ -73,8 +99,8 @@ The connector shows a sign-in page for approvals on port 47615, which belongs to
 
 ## The routes
 
-`GET /api/fishball-local-dsh` answers the state, and `POST …/install|start|stop|restart|move|remove|open` are the buttons (`packages/local-dsh/src/contract.ts`). fishball-core's guide uses
-them. Where there is no such route, as in a DSH that was started by hand, it shows nothing. They need the login, as all of DSH's routes.
+`GET /api/fishball-local-dsh` answers the state, and `POST …/install|start|stop|restart|move|remove|open` are the buttons (`packages/local-dsh/src/contract.ts`).
+`GET …/models` answers what can be its default model, and `POST` with one of them chooses it. fishball-core's guide uses them. Where there is no such route, as in a DSH that was started by hand, it shows nothing. They need the login, as all of DSH's routes.
 
 ## Known limits
 
@@ -84,6 +110,6 @@ them. Where there is no such route, as in a DSH that was started by hand, it sho
 ## Tests
 
 ```bash
-npm run test:local-dsh   # real host, DSH and connector with a stand-in model; about 8 minutes
+npm run test:local-dsh   # real host, DSH and connector with a stand-in model; about 10 minutes
 xvfb-run -a node test/local-dsh/guide.mjs node_modules/electron/dist <pictures>  # the whole way in the real app; needs package:kernel
 ```

@@ -34,7 +34,7 @@ export interface Child {
   gone: Promise<void>
   /** How it ended, with its last words. Never rejects. */
   ended: Promise<string>
-  ask(message: { op: string, [key: string]: unknown }): Promise<Record<string, unknown>>
+  ask(message: { op: string, [key: string]: unknown }, limitMs?: number): Promise<Record<string, unknown>>
   /** Whether it has a model that it can use. It says so itself, also when that changes. */
   model(): Model | undefined
   /** The address that logs in to its page. */
@@ -115,10 +115,10 @@ export function startChild({ entry, home, port, log, env = process.env }: ChildO
     model: () => model,
     page: () => page,
     tail: () => lines.join('\n'),
-    ask: (message) => new Promise((done, fail) => {
+    ask: (message, limitMs = ANSWER_TIMEOUT_MS) => new Promise((done, fail) => {
       const id = ++asked
       const settle = (act: () => void) => { waiting.delete(id); clearTimeout(timer); act() }
-      const timer = setTimeout(() => settle(() => fail(new Error(`the local DSH did not answer: ${message.op}`))), ANSWER_TIMEOUT_MS)
+      const timer = setTimeout(() => settle(() => fail(new Error(`the local DSH did not answer: ${message.op}`))), limitMs)
       waiting.set(id, (answer) => settle(() => (answer.ok ? done(answer.value ?? {}) : fail(new Error(answer.message)))))
       void ended.then(() => { if (waiting.has(id)) settle(() => fail(new Error(`the local DSH ended: ${message.op}`))) })
       child.send({ ...message, id }, (error) => { if (error && waiting.has(id)) settle(() => fail(error)) })

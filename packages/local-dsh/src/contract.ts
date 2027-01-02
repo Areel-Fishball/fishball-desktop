@@ -14,8 +14,18 @@ export type Step = (typeof STEPS)[number]
  */
 export type Problem = 'disk' | 'port' | 'start' | 'ended' | 'connect' | 'token' | 'remove' | 'save'
 
-/** Whether it has a model of its own that it can use: `none`, or the one that came from Fishball needs a `login`, which is not copied. */
+/** Whether its default model can be used: `none`, or the one that came from Fishball needs a `login`, which is not copied. */
 export type Model = 'ok' | 'none' | 'login'
+
+/** One model as DSH names it. An external agent is one too, with or without a model of its own. */
+export interface Choice { provider: string, model: string }
+/** GET: what can be the default model. POST with a `Choice`: makes it the default one. */
+export const MODELS_ROUTE = `${ROUTE}/models`
+export interface Models {
+  chosen?: Choice
+  /** `group`: the provider's name. External agents have none. */
+  options: (Choice & { name: string, group?: string })[]
+}
 
 export interface Status {
   state: 'absent' | 'working' | 'running' | 'stopping' | 'stopped' | 'failed'
@@ -24,6 +34,10 @@ export interface Status {
   /** The connected DSH in Fishball's list that this one is. */
   targetId?: string
   model?: Model
+  /** The plugins of Fishball's DSH are being installed there. It can be used meanwhile. */
+  copying?: true
+  /** Plugins of Fishball's DSH that could not be installed there. */
+  missing?: string[]
   /** It is `failed`, but its process is there: its page can be opened, and it can be turned off. */
   isUp?: true
 }

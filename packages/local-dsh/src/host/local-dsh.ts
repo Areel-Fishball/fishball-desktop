@@ -8,9 +8,9 @@ import { rm, statfs } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { Problem, Status, Step } from '../contract.ts'
+import type { Choice, Models, Problem, Status, Step } from '../contract.ts'
 import type { Child, ChildOptions } from './child.ts'
-import type { Models } from './models.ts'
+import { AGENTS_PLUGIN, type Copy } from './copy.ts'
 
 /** One DSH in fishball-core's list, as far as it is read here. */
 export interface Target {
@@ -34,7 +34,7 @@ export interface Targets {
   open(targetId: string, endpointEpoch: string): Promise<{ ok: boolean, code?: string }>
   close(targetId: string): void
   /** Its external agents, as its connector tells them. `offered` beside a `version`: the plugin there is older than the one tested with this DSH. */
-  agents(targetId: string): Promise<{ ok: boolean, version?: string, offered?: string }>
+  agents(targetId: string): Promise<{ ok: boolean, state?: string, version?: string, offered?: string }>
   installAgents(targetId: string): Promise<{ ok: boolean, code?: string }>
 }
 /** Fishball's credentials: references, which are for writing, and the records of its plugins. */
@@ -49,8 +49,8 @@ export interface Options {
   entry: string
   targets: Targets
   secrets: Secrets
-  /** Fishball's, for the copy that a new local DSH starts with. */
-  models(): Promise<Models>
+  /** What is set up in Fishball's DSH, for the one copy that the local DSH gets. */
+  copy(): Promise<Copy>
   spawn(options: ChildOptions): Child
   log(message: string): void
   limits?: Partial<typeof LIMITS>
@@ -81,6 +81,11 @@ const LIMITS = {
   /** One that Fishball left behind in a crash is gone within two seconds. */
   portMs: 8_000,
   pollMs: 250,
+  /** Settings start and stop what they belong to. */
+  copyMs: 120_000,
+  /** One plugin with everything that it needs, over a slow network. */
+  pluginMs: 15 * 60_000,
+  agentsPollMs: 1_000,
 }
 const HOST = '127.0.0.1'
 const ENDPOINT = '/api/agent/mcp'
@@ -88,6 +93,8 @@ const ENDPOINT = '/api/agent/mcp'
 const PORTS = { from: 20_000, to: 30_000, tries: 50 }
 const CONNECTED = 'connected'
 const CONNECTING = 'connecting'
+/** The connector's word for a plugin for external agents that is just being installed (its AGENTS_STATE). */
+const INSTALLING = 'installing'
 
 /** core's names for a target's token, `credentialNames` in its src/link/credentials.js: where it is handed over, and where core keeps it once it was accepted. */
 const tokenRef = ({ targetId, endpointEpoch }: Target) => `FISHBALL_TARGET_TOKEN_${targetId}__${endpointEpoch}`.replaceAll('-', '_')
@@ -126,6 +133,8 @@ export class LocalDsh {
   #again: { ms: number, timer?: NodeJS.Timeout | undefined }
   readonly #unsubscribe: () => void
   #closed = false
+  /** The plugins that come from Fishball: whether that goes on, and which could not be installed in this run. */
+  #plugins: { copying?: true, missing?: string[] } = {}
 
   constructor(options: Options) {
     this.#options = options
@@ -142,7 +151,7 @@ export class LocalDsh {
     const model = this.#child?.model()
     // Taken out of the list in Fishball's settings: it runs, but gets no work.
     const status: Status = this.#isLost() ? { state: 'failed', problem: 'connect' } : this.#status
-    return { ...status, ...targetId !== undefined && { targetId }, ...model !== undefined && { model }, ...status.state === 'failed' && this.#child?.runs() && { isUp: true } }
+    return { ...status, ...targetId !== undefined && { targetId }, ...model !== undefined && { model }, ...this.#child && this.#plugins, ...status.state === 'failed' && this.#child?.runs() && { isUp: true } }
   }
 
   /** With Fishball's own start: goes on with what was on, also an installation that was cut short. */
@@ -289,11 +298,11 @@ export class LocalDsh {
       const words = child.tail()
       throw new Failure(/ENOSPC/.test(words) ? 'disk' : /EADDRINUSE/.test(words + error.message) ? 'port' : 'start', error.message)
     })
-    // Only a new one. Later it has its own models, whatever Fishball's are. An installation that was cut short before this copies again.
-    if ((await child.ask({ op: 'state' })).isNew) {
-      const { refused } = await child.ask({ op: 'copy', ...await this.#options.models() })
-      if ((refused as string[] | undefined)?.length) this.#options.log(`the local DSH did not take over these providers: ${(refused as string[]).join(', ')}`)
-    }
+    // Once. Later it has its own settings, whatever Fishball's are. A copy that was cut short goes on, and one from before 1.6.0 had only the models.
+    const before = await child.ask({ op: 'state' }) as { isWhole: boolean, left: string[] }
+    const copy = before.isWhole && before.left.length === 0 ? undefined : await this.#options.copy()
+    if (copy && !before.isWhole) await child.ask({ op: 'copy', ...copy, plugins: copy.plugins.map(({ name }) => name) }, this.#limits.copyMs)
+    const plugins = copy?.plugins.filter(({ name }) => !before.isWhole || before.left.includes(name)) ?? []
 
     this.#step('pair', signal)
     const target = await this.#enlist(`http://${HOST}:${port}${ENDPOINT}`)
@@ -315,9 +324,48 @@ export class LocalDsh {
       }
     }
     this.#again.ms = this.#limits.againMs
+    // Asked for before anybody sees it connected, so that whoever looks finds the installation under way. No plugin keeps it from being used.
+    if (plugins.some(({ name }) => name === AGENTS_PLUGIN)) await this.#options.targets.installAgents(target.targetId).catch(() => {})
+    this.#plugins = plugins.length > 0 ? { copying: true } : {}
     this.#status = { state: 'running' }
     this.#keep()
     void this.#agentsFollow(target.targetId).catch((error) => { this.#options.log(`its external agents were not looked at: ${error.message}`) })
+    if (copy && plugins.length > 0) void this.#copyPlugins(child, target.targetId, { ...copy, plugins })
+  }
+
+  /** One after another, as each changes what DSH runs. One that fails for want of a network is tried again at the next start. */
+  async #copyPlugins(child: Child, targetId: string, { plugins, rows }: Copy): Promise<void> {
+    const missing: string[] = []
+    for (const plugin of plugins) {
+      try {
+        if (plugin.name === AGENTS_PLUGIN) await this.#agentsInstalled(child, targetId)
+        const { isThere } = await child.ask({ op: 'plugin', plugin, rows }, this.#limits.pluginMs)
+        // Its own line beside the DSH says how the one for external agents stands.
+        if (!isThere && plugin.name !== AGENTS_PLUGIN) missing.push(plugin.name)
+      } catch (error) {
+        if (!child.runs()) return
+        this.#options.log(`the plugin ${plugin.name} was not copied to the local DSH: ${(error as Error).message}`)
+        missing.push(plugin.name)
+      }
+    }
+    if (child === this.#child) this.#plugins = missing.length > 0 ? { missing } : {}
+  }
+
+  /** Until the connector has installed the plugin for external agents, or could not. While DSH takes it in, an answer may fail. */
+  async #agentsInstalled(child: Child, targetId: string): Promise<void> {
+    for (const end = Date.now() + this.#limits.pluginMs; child.runs() && Date.now() < end; await sleep(this.#limits.agentsPollMs)) {
+      const answer = await this.#options.targets.agents(targetId).catch(() => undefined)
+      if (answer?.ok && answer.state !== INSTALLING) return
+    }
+  }
+
+  /** What can be its default model, and which one is. Undefined while it does not run. */
+  async models(): Promise<Models | undefined> {
+    return this.#status.state === 'running' ? await this.#child?.ask({ op: 'models' }) as Models | undefined : undefined
+  }
+  async choose(choice: Choice): Promise<void> {
+    if (this.#status.state !== 'running' || !this.#child) throw new Error('it does not run')
+    await this.#child.ask({ op: 'choose', ...choice })
   }
 
   /**

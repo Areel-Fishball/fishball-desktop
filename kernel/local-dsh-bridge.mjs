@@ -1,21 +1,21 @@
 /**
- * Runs inside the local DSH and answers Fishball over IPC: copies Fishball's models when it is new, says whether it has one that
- * it can use, and makes the connector's token that Fishball connects with. Nothing secret is written to a log.
+ * Runs inside the local DSH and answers Fishball over IPC: takes over once what is set up in Fishball's DSH, says whether it has a model that
+ * it can use, lets one be chosen, and makes the connector's token that Fishball connects with. Nothing secret is written to a log.
  */
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createCopy } from './local-dsh-copy.mjs'
+import { readTaken, saveTaken } from './local-dsh-taken.mjs'
 
 export const name = 'fishball-local-dsh-bridge'
-export const inject = ['dshConnectorTokens', 'credentials', 'settings', 'agentDefaultModel', 'llm', 'loader']
+export const inject = ['dshConnectorTokens', 'credentials', 'settings', 'agentDefaultModel', 'llm', 'loader', 'configEditor', 'pluginManager']
 
 /** The connector keeps one entry for each owner; this is ours, with its name on the connector's page. */
 const OWNER = 'fishball-desktop'
 const LABEL = 'Fishball'
-/** Written once the copy is complete, so that there is never a second one. Holds which providers Fishball is signed in to, and no secret. */
-const COPIED = 'fishball-models.json'
 const PROVIDERS = 'llm-pi-ai'
 const DEFAULT_MODEL = 'agent-default-model'
-const CONNECTOR = 'dsh-connector'
+/** The plugin dsh-ntr: the provider of its agents, and what stands between an agent and its model. */
+const AGENTS = 'acp'
+const OF_AGENT = '@'
 /** What may change the answer to "can it work?". */
 const MODEL_EVENTS = ['settings/document-updated', 'credentials/reference-updated', 'credentials/record-updated', 'llm/adapters-updated']
 const SETTLE_MS = 200
@@ -26,39 +26,49 @@ export function apply(ctx) {
   // Without a parent, as in the kernel's check.
   if (!process.send) return
   const tokens = ctx.dshConnectorTokens
-  const file = join(process.env.DSH_HOME, COPIED)
-  const copied = () => { try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return undefined } }
+  const home = process.env.DSH_HOME
+  const copies = createCopy(ctx, (message) => console.error(`fishball-local-dsh: ${message}`))
+  const agents = () => ctx.get('ntrLlm')?.listAgents() ?? []
 
-  /** Into its own settings and credentials, as if they had been typed in here, so its pages can change all of it. */
-  async function copy({ providers, chosen, refs, records, logins }) {
-    // Its sign-in page has one fixed port for every DSH, which belongs to the user's own. 0: any that is free.
-    await ctx.settings.mutate(CONNECTOR, [{ op: 'set', path: ['approval', 'port'], value: 0 }])
-    // First the keys: a provider that arrives without its key would be asked for its models in vain.
-    for (const [ref, value] of Object.entries(refs)) await ctx.credentials.set(ref, value)
-    for (const [key, record] of Object.entries(records)) await ctx.credentials.modifyRecord(key, async () => record)
-    const refused = []
-    // One by one: a provider that DSH no longer accepts must not keep the others out.
-    for (const [id, value] of Object.entries(providers)) {
-      try { await ctx.settings.mutate(PROVIDERS, [{ op: 'set', path: ['providers', id], value }]) } catch (error) {
-        if (['ENOSPC', 'EDQUOT'].includes(error.code)) throw error
-        refused.push(id)
-      }
-    }
-    // Blank is "nothing chosen". Without it DSH's own default would stand there, which belongs to a provider that is off.
-    await ctx.settings.replace(DEFAULT_MODEL, chosen ?? { provider: '', model: '' })
-    writeFileSync(`${file}.tmp`, JSON.stringify({ version: 1, logins }), { mode: 0o600, flush: true })
-    renameSync(`${file}.tmp`, file)
+  /** All but the plugins, which take their time. They are noted, so that they are not forgotten when this is cut short. */
+  async function copy({ logins, plugins, ...rest }) {
+    await copies.all({ ...rest, isNew: readTaken(home).isNew })
+    saveTaken(home, { logins, left: plugins })
     await tellModel()
-    return { refused }
+  }
+  async function plugin({ plugin, rows }) {
+    const done = await copies.plugin(plugin, rows)
+    const { logins, left } = readTaken(home)
+    if (done.isOver) saveTaken(home, { logins, left: left.filter((name) => name !== plugin.name) })
+    return done
+  }
+
+  /** What can be chosen as the default model: DSH's own models, and the agents of the plugin dsh-ntr with theirs. The connector gives a session to such an agent. */
+  async function models() {
+    const { provider, model } = ctx.agentDefaultModel.currentSelection()
+    const { groups } = await ctx.get('modelController').catalog()
+    return {
+      chosen: provider && model ? { provider, model } : undefined,
+      options: [
+        ...groups.filter(({ id }) => id !== AGENTS).flatMap((group) => group.models.map(({ id, name }) => ({ provider: group.id, group: group.name, model: id, name }))),
+        ...agents().flatMap(({ id, title, models }) => [{ provider: AGENTS, model: id, name: title }, ...models.map((one) => ({ provider: AGENTS, model: id + OF_AGENT + one.id, name: `${title} · ${one.name}` }))]),
+      ],
+    }
+  }
+  async function choose({ provider, model }) {
+    if (!(await models()).options.some((one) => one.provider === provider && one.model === model)) throw new Error('there is no such model')
+    await ctx.settings.replace(DEFAULT_MODEL, { provider, model })
+    await tellModel()
   }
 
   async function modelState() {
     const { provider, model } = ctx.agentDefaultModel.currentSelection()
+    if (provider === AGENTS) return agents().some(({ id }) => id === model.split(OF_AGENT)[0]) ? 'ok' : 'none'
     if (!provider || !model || !ctx.llm.listProviders().some(({ id }) => id === provider)) return 'none'
     const keyName = ctx.settings.describe().find(({ ns }) => ns === PROVIDERS)?.value.providers?.[provider]?.apiKeyEnv
     if (keyName !== undefined) return (await ctx.credentials.resolve(keyName)) === undefined ? 'none' : 'ok'
     // One without a key may need none, unless Fishball had signed in to it.
-    if (!copied()?.logins.includes(provider)) return 'ok'
+    if (!readTaken(home).logins.includes(provider)) return 'ok'
     return (await ctx.credentials.listRecords()).some(({ key }) => key === `${PROVIDERS}/${provider}`) ? 'ok' : 'login'
   }
   async function tellModel() {
@@ -70,7 +80,8 @@ export function apply(ctx) {
     // Until all of DSH runs, its settings cannot be written.
     await ctx.loader.await()
     await tellModel()
-    return { isNew: copied() === undefined }
+    const { isWhole, left } = readTaken(home)
+    return { isWhole, left }
   }
 
   /**
@@ -89,7 +100,7 @@ export function apply(ctx) {
     return { value, isNew: true }
   }
 
-  const work = { state, copy, pair }
+  const work = { state, copy, plugin, models, choose, pair }
   const onMessage = (message) => {
     const run = work[message?.op]
     if (run === undefined) return

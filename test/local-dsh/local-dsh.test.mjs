@@ -342,6 +342,136 @@ const setUp = async (fishball, model) => {
   await local.rpc('settings/mutate', { ns: 'agent-default-model', ops: [{ op: 'set', path: ['provider'], value: 'its' }, { op: 'set', path: ['model'], value: 'its-own' }] })
 }
 
+/** A plugin in a folder of its own, not yet installed. It notes the settings that it runs with, in the home of the DSH that it is in. */
+function folderPlugin(home, name) {
+  const folder = join(home.temp, name)
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'package.json'), JSON.stringify({ name, version: '1.2.3', type: 'module', exports: { '.': './index.js', './package.json': './package.json' }, dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+  writeFileSync(join(folder, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: name, name, config: { color: 'red', size: 1 } }] }]))
+  writeFileSync(join(folder, 'index.js'), `import { writeFileSync } from 'node:fs'\nimport { join } from 'node:path'\nexport function apply(ctx, config) { writeFileSync(join(process.env.DSH_HOME, '${name}-ran.json'), JSON.stringify(config)) }\n`)
+  return folder
+}
+const installPlugin = async (fishball, folder) => assert.equal((await fishball.rpc('pluginManager/installBundle', { spec: folder })).application, 'applied')
+const copied = (fishball) => until(async () => { const status = await fishball.status(); return status.state === 'running' && !status.copying && status }, 'the plugins are there', 60_000)
+const settingsOf = async (dsh) => Object.fromEntries((await dsh.rpc('settings/describe')).namespaces.map(({ ns, value }) => [ns, value]))
+const change = (dsh, ns, values) => dsh.rpc('settings/mutate', { ns, ops: Object.entries(values).map(([key, value]) => ({ op: 'set', path: key.split('/'), value })) })
+const choice = async (fishball) => (await fishball.ask('/api/fishball-local-dsh/models')).body.chosen
+const MCP = { transport: 'streamable-http', url: 'http://127.0.0.1:9/mcp', headers: { Authorization: 'Bearer ${credential:DOCS_TOKEN}' } }
+const childKeys = (home) => readFileSync(childFile(home, '.credentials.yaml'), 'utf8')
+
+test('a new one gets the models, a plugin with its settings, the MCP servers and their secrets, the skills and the instructions', async (t) => {
+  const model = await standInModel(() => ({ text: 'ok' }))
+  const { home, start } = await world(t, { model, rows: [...modelRows(model.url), { id: 'trial-plugin', config: { color: 'blue', size: 1, secret: 'PLUGIN_KEY' } }] })
+  mkdirSync(join(home.dsh, 'skills/hello'), { recursive: true })
+  writeFileSync(join(home.dsh, 'skills/hello/SKILL.md'), '---\nname: hello\ndescription: Says hello\n---\nHello')
+  writeFileSync(join(home.dsh, 'AGENTS.md'), 'Be brief.')
+  const fishball = await start()
+  await installPlugin(fishball, folderPlugin(home, 'trial-plugin'))
+  for (const [ref, value] of Object.entries({ PLUGIN_KEY: 'sk-plugin', DOCS_TOKEN: 'sk-docs', UNUSED_KEY: 'sk-unused' })) await fishball.rpc('credentials/set', { ref, value })
+  await change(fishball, 'mcp-manager', { 'servers/docs': MCP })
+  await change(fishball, 'ui-theme', { preference: 'dark' })
+
+  assert.equal((await install(fishball)).model, 'ok')
+  const status = await copied(fishball)
+  assert.equal(status.missing, undefined)
+  const settings = await settingsOf(await fishball.local())
+  assert.equal(settings['llm-pi-ai'].providers.mine.baseURL, model.url)
+  assert.deepEqual(settings['mcp-manager'].servers.docs.headers, MCP.headers)
+  assert.equal(settings['ui-theme'].preference, 'dark')
+  assert.deepEqual(readJson(childFile(home, 'trial-plugin-ran.json')), { color: 'blue', size: 1, secret: 'PLUGIN_KEY' })
+  const secrets = childKeys(home)
+  for (const value of [KEY, 'sk-plugin', 'sk-docs']) assert.ok(secrets.includes(value), 'each secret that is named')
+  assert.ok(!secrets.includes('sk-unused'))
+  assert.equal(readFileSync(childFile(home, 'AGENTS.md'), 'utf8'), 'Be brief.')
+  assert.ok(existsSync(childFile(home, 'skills/hello/SKILL.md')))
+  assert.deepEqual(await choice(fishball), { provider: 'mine', model: 'stand-in' })
+  const manifest = readJson(childFile(home, 'profiles/local/package.json'))
+  assert.ok(!Object.keys(manifest.dependencies).some((name) => /^(dsh-)?fishball-/.test(name)), 'nothing of Fishball itself')
+  assert.doesNotMatch(readFileSync(childFile(home, 'host.log'), 'utf8') + fishball.output, /sk-plugin|sk-docs|sk-stand-in/, 'no secret is in a log')
+})
+
+test('a plugin that is switched off in Fishball is there and off', async (t) => {
+  const model = await standInModel(() => ({ text: 'ok' }))
+  const { home, start } = await world(t, { model, rows: [...modelRows(model.url), { id: 'trial-plugin', config: { color: 'blue', size: 1 } }] })
+  const fishball = await start()
+  await installPlugin(fishball, folderPlugin(home, 'trial-plugin'))
+  await fishball.rpc('pluginManager/setBundleEnabled', { name: 'trial-plugin', enabled: false })
+  await install(fishball)
+  assert.equal((await copied(fishball)).missing, undefined)
+  const local = await fishball.local()
+  const [there] = await local.rpc('pluginManager/listBundles', { options: { names: ['trial-plugin'] } })
+  assert.deepEqual([there?.installed, there?.enabled], [true, false])
+  assert.equal(existsSync(childFile(home, 'trial-plugin-ran.json')), false)
+})
+
+for (const [what, age] of [['has only the models', (file) => writeFileSync(file, '{"version":1,"logins":[]}')], ['has no marker', (file) => rmSync(file)]]) {
+  test(`one from before the full copy, which ${what}, gets what is missing at its next start, and keeps what was set there`, async (t) => {
+    const { home, model, start } = await world(t)
+    let fishball = await start()
+    await install(fishball)
+    await setUp(fishball, model)
+    const local = await fishball.local()
+    await local.rpc('credentials/set', { ref: 'MINE_KEY', value: 'sk-changed-there' })
+    await change(local, 'llm-pi-ai', { 'providers/mine/displayName': 'Changed there' })
+    await change(local, 'ui-theme', { preference: 'dark' })
+    await installPlugin(fishball, folderPlugin(home, 'trial-plugin'))
+    await fishball.rpc('credentials/set', { ref: 'DOCS_TOKEN', value: 'sk-docs' })
+    await change(fishball, 'mcp-manager', { 'servers/docs': MCP })
+    await change(fishball, 'ui-theme', { preference: 'light' })
+    await fishball.stop()
+    age(childFile(home, 'fishball-models.json'))
+
+    fishball = await start()
+    await fishball.becomes('running')
+    await copied(fishball)
+    const check = async (when) => {
+      const settings = await settingsOf(await fishball.local())
+      assert.deepEqual([settings['ui-theme'].preference, settings['llm-pi-ai'].providers.mine.displayName], ['dark', 'Changed there'], when)
+      assert.ok(settings['llm-pi-ai'].providers.its && settings['mcp-manager'].servers.docs, when)
+      assert.ok(childKeys(home).includes('sk-changed-there') && childKeys(home).includes('sk-docs') && !childKeys(home).includes(KEY), when)
+      assert.ok(existsSync(childFile(home, 'trial-plugin-ran.json')), when)
+      assert.deepEqual(await choice(fishball), { provider: 'its', model: 'its-own' }, when)
+    }
+    await check('at the next start')
+    // From now on each has its own.
+    await change(fishball, 'mcp-manager', { 'servers/later': MCP })
+    await fishball.press('restart')
+    await fishball.becomes('working')
+    await fishball.becomes('running')
+    await check('at the one after it')
+    assert.equal((await settingsOf(await fishball.local()))['mcp-manager'].servers.later, undefined)
+  })
+}
+
+test('a plugin from a folder that is not there any more is named as missing, while the local DSH can be used', async (t) => {
+  const { home, start } = await world(t)
+  const fishball = await start()
+  for (const name of ['lost-plugin', 'trial-plugin']) await installPlugin(fishball, folderPlugin(home, name))
+  rmSync(join(home.temp, 'lost-plugin'), { recursive: true })
+  assert.equal((await install(fishball)).model, 'ok')
+  const { state, missing } = await copied(fishball)
+  assert.deepEqual([state, missing], ['running', ['lost-plugin']])
+  assert.ok(existsSync(childFile(home, 'trial-plugin-ran.json')), 'the next one is there')
+  assert.deepEqual(readJson(childFile(home, 'fishball-models.json')).left, [], 'it is not tried again')
+})
+
+test('the default model is chosen from Fishball', async (t) => {
+  const { model, start } = await world(t)
+  const fishball = await start()
+  await install(fishball)
+  await setUp(fishball, model)
+  const route = '/api/fishball-local-dsh/models'
+  const { status, body } = await fishball.ask(route)
+  assert.deepEqual([status, body.ok, body.chosen], [200, true, { provider: 'its', model: 'its-own' }])
+  const mine = body.options.find((one) => one.provider === 'mine')
+  assert.deepEqual([mine.model, mine.group], ['stand-in', 'Mine'])
+  const made = await fishball.ask(route, { provider: 'mine', model: 'stand-in' })
+  assert.deepEqual([made.status, made.body.ok], [200, true])
+  assert.deepEqual((await (await fishball.local()).rpc('models/catalog')).default, { provider: 'mine', model: 'stand-in' })
+  assert.equal((await fishball.ask(route, { provider: 'mine', model: 'nope' })).status, 409)
+  assert.deepEqual(await choice(fishball), { provider: 'mine', model: 'stand-in' }, 'the one before stays')
+})
+
 test('its token is switched off on its own page: it says so, its page can still be opened, and it goes on once that is undone', async (t) => {
   const { home, start } = await world(t)
   const fishball = await start()
